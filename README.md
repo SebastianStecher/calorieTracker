@@ -1,7 +1,7 @@
 # KI-Kalorientracker (Arbeitstitel)
 
 Projekt im Rahmen der LV *Principles of AI-based Software Engineering*, FH Technikum Wien.
-Team: 3 Personen · Plattform: Mobile App (Flutter) · Stand: Phase 1 – Anforderungsanalyse
+Team: 3 Personen · Plattform: Mobile App (Flutter) · Stand: Phase 2 – Architektur & Design
 
 ## Projektidee
 
@@ -61,5 +61,9 @@ Bis zum Ende der LV entsteht ein **funktionsfähiger Prototyp** als Flutter-App,
 |---|---|
 | [docs/requirements.md](docs/requirements.md) | User Stories, funktionale und nichtfunktionale Anforderungen, Priorisierung, Akzeptanzkriterien |
 | [docs/mvp.md](docs/mvp.md) | MVP-Scope, enthaltene und ausgeschlossene Funktionen |
-| [docs/ai-usage.md](docs/ai-usage.md) | Einsatz von KI im Requirements Engineering, Prompts, Ergebnisse, kritische Bewertung |
+| [docs/architecture.md](docs/architecture.md) | Architekturvarianten, gewählte Architektur (C4-Diagramme), Technologien, Datenmodell, API-Design, kritische Prüfung |
+| [docs/hosting.md](docs/hosting.md) | Vergleich von vier Hosting-Lösungen mit Kosten und Empfehlung |
+| [docs/adr/](docs/adr/) | Architecture Decision Records (Plattform, KI-Anbindung, Lebensmitteldatenbank) |
+| [docs/diagrams/](docs/diagrams/) | Architektur- und Ablaufdiagramme als Mermaid-Quellen und SVG |
+| [docs/ai-usage.md](docs/ai-usage.md) | Einsatz von KI in Requirements Engineering (Phase 1) und Architektur (Phase 2), Prompts, Ergebnisse, kritische Bewertung |
 | [docs/ai-log/](docs/ai-log/) | Vollständige Prompts und unveränderte AI-Ausgaben mit Bewertung durch das Team |

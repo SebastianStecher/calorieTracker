@@ -1,0 +1,19 @@
+%% C4 Level 1 – Systemkontext
+flowchart TB
+    user(["<b>Nutzer:in</b><br/>[Person]<br/>trackt bereits Kalorien,<br/>will schnell und genau erfassen"])
+
+    system["<b>KI-Kalorientracker</b><br/>[Softwaresystem]<br/>Mahlzeiten per Foto + Text, Suche<br/>und Barcode erfassen, Tagesbilanz"]
+
+    gemini["<b>Google Gemini über Vertex AI</b><br/>[Externes System, Region Frankfurt]<br/>erkennt Lebensmittel, schätzt<br/>Mengen und Nährwerte"]
+    off["<b>Open Food Facts</b><br/>[Externes System]<br/>offene Lebensmitteldatenbank:<br/>Suche und Barcode"]
+
+    user -- "fotografiert Mahlzeiten, prüft<br/>und speichert Einträge" --> system
+    system -- "Foto + Freitext zur Analyse<br/>(HTTPS, nichts gespeichert)" --> gemini
+    system -- "Produktsuche und<br/>Barcode-Abfrage (HTTPS)" --> off
+
+    classDef person fill:#08427b,color:#fff,stroke:#052e56
+    classDef sys fill:#1168bd,color:#fff,stroke:#0b4884
+    classDef ext fill:#999999,color:#fff,stroke:#6b6b6b
+    class user person
+    class system sys
+    class gemini,off ext

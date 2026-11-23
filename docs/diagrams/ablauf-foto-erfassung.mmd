@@ -1,0 +1,28 @@
+%% Ablauf Kernanwendungsfall: Mahlzeit per Foto + Text erfassen
+sequenceDiagram
+    autonumber
+    actor U as Nutzer:in
+    participant A as Mobile App
+    participant F as Cloud Function analyzeMeal
+    participant D as Firestore
+    participant G as Gemini (Vertex AI)
+
+    U->>A: Foto aufnehmen + Text "150 g Reis gewogen"
+    A->>A: Bild auf max. 1024 px verkleinern (NFR-03)
+    A->>F: analyzeMeal(Bild, Text) + ID-Token
+    F->>F: Token prüfen, sonst Fehler "unauthenticated" (401)
+    F->>D: Tageszähler lesen und erhöhen (Transaktion)
+    alt Limit von 30 erreicht
+        F-->>A: Fehler "resource-exhausted"
+        A-->>U: "Tageslimit erreicht ..."
+    else Limit ok
+        F->>G: Prompt + Bild + Text, Antwortschema JSON
+        G-->>F: Positionen (Name, g, Nährwerte/100 g)
+        F->>F: Antwort gegen Schema prüfen (FR-04),<br/>Bild verwerfen (NFR-01)
+        F-->>A: Positionen als KI-Schätzung
+        A-->>U: Prüfdialog (US-06)
+        U->>A: Mengen korrigieren, Sauce per Suche ergänzen
+        U->>A: "Speichern"
+        A->>D: Eintrag schreiben (Security Rules prüfen Eigentümer und Struktur)
+        D-->>A: Echtzeit-Update der Tagesbilanz (US-12)
+    end

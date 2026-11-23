@@ -1,5 +1,7 @@
 # AI-Einsatz und Reflexion
 
+Dieses Dokument fasst den AI-Einsatz beider Phasen zusammen: [Phase 1 – Anforderungen](#einsatz-0-analyse-der-projektidee) und [Phase 2 – Architektur](#phase-2-architektur-und-design).
+
 AI wurde in Phase 1 an vier Stellen eingesetzt. Zwei davon sind die vorgeschriebenen, unterschiedlichen Anwendungen im Requirements Engineering (Generierung und Prüfung). Prompts und unveränderte Ausgaben liegen im Ordner [ai-log](ai-log/), damit nachvollziehbar ist, was von der AI stammt und was vom Team.
 
 | # | Zweck | Modell | Ergebnis | Log |
@@ -76,3 +78,54 @@ Die Entscheidung zu jeder einzelnen Story steht im Log unter „Bewertung durch 
 **Grenzen unseres Vorgehens.** Generierung und Prüfung liefen mit derselben Modellfamilie. Ein anderes Modell hätte womöglich andere blinde Flecken gefunden. Außerdem kann die AI fachlich falsche Aussagen sehr überzeugend formulieren. Wir haben deshalb jede übernommene Änderung einzeln begründet (siehe Bewertungstabellen in den Logs), statt Vorschläge gesammelt zu übernehmen.
 
 **Fazit.** AI kann Anforderungen erzeugen und prüfen, aber nicht entscheiden, was unser Produkt sein soll. Den größten Wert hatte sie als kritischer zweiter Blick auf bereits durchdachte Anforderungen. Verantwortlich für die Anforderungen ist das Team.
+
+---
+
+## Phase 2: Architektur und Design
+
+In Phase 2 wurde AI an vier Stellen eingesetzt. Die beiden Haupteinsätze entsprechen den Punkten 2 und 8 der Aufgabenstellung: Architekturvorschläge erzeugen und die Architektur kritisch prüfen.
+
+| Log | Zweck | Modell | Ergebnis |
+|---|---|---|---|
+| [03](ai-log/03-architekturvorschlaege.md) | **Bestandsaufnahme, Architekturvarianten, Empfehlung** | Claude Opus 5.5 (Agent-Sitzung mit Repository-Zugriff und Websuche) | 2 Varianten verglichen; Variante A (Firebase) vom Team gewählt; 1 Vorschlag (Firebase AI Logic) von der AI selbst verworfen |
+| [04](ai-log/04-architektur-pruefen.md) | **Kritische Prüfung der fertigen Architektur** | Claude Opus 5.5 (Agent-Sitzung) | 12 Funde: 6 übernommen, 2 teilweise, 4 verworfen |
+| – | Recherche aktueller Preise und Nutzungsbedingungen | Claude Opus 5.5 mit Websuche | Quellen in [hosting.md](hosting.md); Ergebnis: kein KI-Gratistarif erfüllt NFR-01 |
+| – | Ausformulieren von architecture.md, hosting.md, ADRs und Erstellen der Mermaid-Diagramme | Claude Opus 5.5 | Entwürfe auf Basis der Team-Entscheidungen |
+
+### Wie wir vorgegangen sind
+
+Aus Phase 1 hatten wir gelernt, dass eine AI ohne Kontext „typische" Lösungen vorschlägt. Deshalb haben wir den Phase-2-Prompt so geschrieben, dass die AI:
+
+1. **zuerst unsere Dokumente liest** und eine Bestandsaufnahme liefert, ohne etwas zu ändern,
+2. **Rückfragen stellt**, bevor sie Vorschläge macht,
+3. zwischen **bestehenden Entscheidungen, Vorschlägen und Teamentscheidungen** unterscheidet (in architecture.md als [Phase 1], [Team], [Annahme] markiert),
+4. **keine Microservices, kein Kubernetes** und keine Erweiterung des MVP vorschlägt.
+
+### Was die AI beigetragen hat
+
+- **Ein Konflikt, den wir nicht gesehen hatten:** Unsere Vorgabe „alles gratis" ist mit unserer eigenen NFR-01 (kein Training mit API-Daten) beim KI-Dienst nicht vereinbar. Die AI hat das durch Recherche der aktuellen Nutzungsbedingungen herausgefunden. Ohne diesen Hinweis hätten wir wahrscheinlich das Gratis-Kontingent der Gemini API genutzt.
+- **Eine Unschärfe in unseren eigenen Anforderungen:** NFR-01 sagt „speichern", nicht „verarbeiten". Die AI hat das als offene Frage gestellt statt es stillschweigend auszulegen.
+- **Fehler an den Schnittstellen zwischen Entscheidungen** (Prüfung, ai-log/04): Zeitzone des Tageslimits, Offline-Zwischenspeicher von Firestore im Widerspruch zu NFR-08.
+
+### Was wir nicht übernommen haben und warum
+
+| Vorschlag | Warum nicht |
+|---|---|
+| Variante B (eigenes REST-Backend) | zu viel Eigenbau für ein Semester; Gratis-Hosting verletzt NFR-04 |
+| Firebase AI Logic (KI direkt aus der App) | Tageslimit (NFR-03) und Schema-Prüfung (FR-04) wären nicht geschützt |
+| Firebase App Check | braucht Verteilung über Google Play; unser Prototyp wird als APK verteilt |
+| Mindestinstanzen gegen Kaltstarts | laufende Kosten |
+| Fotos zur Fehleranalyse speichern | widerspricht NFR-01 |
+| Cache/Proxy für Open Food Facts | Mehraufwand ohne Nutzen; würde das Such-Limit sogar verschärfen |
+| CI/CD-Pipeline, Crashlytics | für einen Prototyp nicht nötig; nur automatisierte Rules-Tests als Ziel für Phase 3 |
+
+### Reflexion Phase 2
+
+**Unterschied zu Phase 1.** In Phase 1 hat die AI vor allem *zu viel* erzeugt (zu viele Musts, Scope Creep), und unsere Arbeit bestand im Streichen. In Phase 2 war die AI deutlich zurückhaltender, weil der Prompt das ausdrücklich verlangt hat und weil sie unsere Phase-1-Dokumente als Rahmen hatte. Gute Anforderungen aus Phase 1 haben also die Qualität der AI-Vorschläge in Phase 2 direkt verbessert.
+
+**Wo wir aufpassen mussten.** Die AI hat Rückfragen gestellt und dann eine Empfehlung gegeben, die wir mit „passt" übernommen haben. Das war in diesem Fall begründet: Die Empfehlung passt zu Teamerfahrung, Zeitrahmen und allen NFRs. Es zeigt aber, wie stark eine AI eine Entscheidung lenken kann, wenn sie Fragen *und* Antworten vorgibt. Deshalb haben wir die Entscheidungen in ADRs mit Alternativen dokumentiert und die fertige Architektur in einem eigenen Schritt kritisch prüfen lassen.
+
+**Aktualität.** Preise und Nutzungsbedingungen von Cloud- und KI-Diensten ändern sich laufend (2026 z. B. zwei Preiserhöhungen bei Hetzner, häufige Wechsel der Gemini-Modelle). Ohne Websuche hätte die AI veraltete Angaben aus ihrem Trainingsstand geliefert. Wir haben deshalb alle Preise mit Quelle und Datum versehen und Schätzungen gekennzeichnet.
+
+**Grenzen.** Wie in Phase 1 liefen Vorschlag und Prüfung mit demselben Modell. Bei der Prüfung hat die AI auch Fehler in ihren eigenen Texten gefunden (z. B. Fund 7, ein Widerspruch zwischen Text und Tabelle). Grundsätzliche Denkfehler würde ein zweites, unabhängiges Modell aber eher entdecken.
+

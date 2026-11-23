@@ -1,0 +1,30 @@
+%% C4 Level 2 – Container
+flowchart TB
+    user(["<b>Nutzer:in</b><br/>[Person]"])
+
+    subgraph sys ["KI-Kalorientracker (Firebase-Dienste im Blaze-Tarif)"]
+        app["<b>Mobile App</b><br/>[Container: Flutter, Android]<br/>UI, Prüfdialog, Bildverkleinerung,<br/>Barcode-Scan, Tagesbilanz"]
+        auth["<b>Firebase Authentication</b><br/>[Container: verwalteter Dienst]<br/>Registrierung, Login,<br/>ID-Token"]
+        fn["<b>Cloud Functions</b><br/>[Container: TypeScript, europe-west3]<br/>analyzeMeal, deleteAccount<br/>hält KI-Zugang, Tageslimit"]
+        db[("<b>Cloud Firestore</b><br/>[Container: NoSQL-DB, europe-west3]<br/>Profil, Einträge,<br/>Nutzungszähler")]
+    end
+
+    gemini["<b>Gemini über Vertex AI</b><br/>[Extern, europe-west3]"]
+    off["<b>Open Food Facts API</b><br/>[Extern]"]
+
+    user -- "bedient" --> app
+    app -- "Login / Registrierung<br/>(Firebase SDK, HTTPS)" --> auth
+    app -- "Ziel und Einträge lesen/schreiben<br/>(Firestore SDK, HTTPS,<br/>Security Rules)" --> db
+    app -- "Foto + Text analysieren,<br/>Konto löschen<br/>(Callable Function, HTTPS + ID-Token)" --> fn
+    app -- "Suche, Barcode<br/>(REST, HTTPS)" --> off
+    fn -- "prüft ID-Token" --> auth
+    fn -- "Zähler, Kontodaten löschen<br/>(Admin SDK)" --> db
+    fn -- "Prompt + Bild,<br/>JSON-Antwort (HTTPS)" --> gemini
+
+    classDef person fill:#08427b,color:#fff,stroke:#052e56
+    classDef cont fill:#438dd5,color:#fff,stroke:#2e6295
+    classDef ext fill:#999999,color:#fff,stroke:#6b6b6b
+    class user person
+    class app,auth,fn,db cont
+    class gemini,off ext
+    style sys fill:none,stroke:#1168bd,stroke-width:2px,stroke-dasharray: 6 4

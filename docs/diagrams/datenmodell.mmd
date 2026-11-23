@@ -1,0 +1,41 @@
+%% Logisches Datenmodell (Firestore)
+erDiagram
+    USER ||--|| PROFILE : "hat"
+    USER ||--o{ ENTRY : "erfasst"
+    ENTRY ||--|{ POSITION : "besteht aus (eingebettet)"
+    USER ||--o{ AI_USAGE : "Zähler je Tag"
+    POSITION }o..o| FOOD_OFF : "verweist optional auf"
+
+    USER {
+        string uid PK "aus Firebase Auth"
+        string email "nur in Firebase Auth"
+    }
+    PROFILE {
+        int dailyGoalKcal "800-6000 (US-02)"
+        timestamp createdAt
+        timestamp updatedAt
+    }
+    ENTRY {
+        string entryId PK
+        string date "JJJJ-MM-TT, Tag lt. Gerät"
+        timestamp createdAt "Uhrzeit"
+        int totalKcal "Summe, beim Speichern berechnet"
+    }
+    POSITION {
+        string name
+        int grams "> 0"
+        number kcalPer100g
+        number proteinPer100g
+        number carbsPer100g
+        number fatPer100g
+        string source "ai oder database"
+        bool fromUserText "Menge aus Freitext (US-04)"
+        string foodId "OFF-Barcode, nur bei source=database"
+    }
+    AI_USAGE {
+        string date PK "JJJJ-MM-TT, Zeitzone Europe/Vienna"
+        int count "max. 30 (NFR-03)"
+    }
+    FOOD_OFF {
+        string code PK "EAN, extern bei Open Food Facts"
+    }
