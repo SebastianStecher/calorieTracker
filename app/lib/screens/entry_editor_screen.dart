@@ -27,6 +27,7 @@ class EntryEditorScreen extends StatefulWidget {
     this.initialPositions = const [],
     this.start = EditorStart.none,
     this.isDemo = false,
+    this.remainingToday,
   });
 
   final String uid;
@@ -39,6 +40,9 @@ class EntryEditorScreen extends StatefulWidget {
 
   /// Positionen stammen aus dem Demo-Modus der KI (keine echte Analyse).
   final bool isDemo;
+
+  /// Verbleibende KI-Analysen heute (nur nach einer Analyse bekannt).
+  final int? remainingToday;
 
   @override
   State<EntryEditorScreen> createState() => _EntryEditorScreenState();
@@ -104,7 +108,11 @@ class _EntryEditorScreenState extends State<EntryEditorScreen> {
     if (position == null || !mounted) return;
     setState(() {
       _invalid.remove(_keys[index]);
-      _positions[index] = position;
+      // Menge unverändert übernommen -> sie stammt weiter aus dem Nutzertext
+      // (US-04 AK4; Review Paket 4, Fund 5).
+      _positions[index] = old.fromUserText && position.grams == old.grams
+          ? position.copyWith(fromUserText: true)
+          : position;
       _keys[index] = UniqueKey(); // neue Zeile, damit das Mengenfeld den neuen Wert zeigt
     });
   }
@@ -147,9 +155,12 @@ class _EntryEditorScreenState extends State<EntryEditorScreen> {
               color: Theme.of(context).colorScheme.tertiaryContainer,
               padding: const EdgeInsets.all(12),
               // US-03 AK2 / NFR-06: KI-Werte sind als Schätzung gekennzeichnet.
-              child: Text(widget.isDemo
-                  ? 'Demo-Modus: Beispielwerte ohne echte KI. Bitte Mengen prüfen und korrigieren.'
-                  : 'KI-Schätzung – bitte Mengen prüfen und bei Bedarf korrigieren.'),
+              child: Text([
+                widget.isDemo
+                    ? 'Demo-Modus: Beispielwerte ohne echte KI. Bitte Mengen prüfen und korrigieren.'
+                    : 'KI-Schätzung – bitte Mengen prüfen und bei Bedarf korrigieren.',
+                if (widget.remainingToday != null) 'Heute noch ${widget.remainingToday} Analysen möglich.',
+              ].join(' ')),
             ),
           Expanded(
             child: _positions.isEmpty

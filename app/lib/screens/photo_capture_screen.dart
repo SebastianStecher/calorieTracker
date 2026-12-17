@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../domain/image_check.dart';
 import '../services/meal_analysis_service.dart';
+import '../services/temp_file_cleanup.dart';
 import '../widgets/form_error.dart';
 import 'entry_editor_screen.dart';
 
@@ -42,28 +44,29 @@ class _PhotoCaptureScreenState extends State<PhotoCaptureScreen> {
   }
 
   Future<void> _pick(ImageSource source) async {
-    final file = await _pickFile(source);
-    if (!mounted) return;
-    if (file == null) {
-      // abgebrochen; ein Fehler wurde bereits in _pickFile gemeldet
-      return;
-    }
-    final bytes = await file.readAsBytes();
-    if (!mounted) return;
+    final picked = await _pickImage(source);
+    if (!mounted || picked == null) return; // abgebrochen oder Fehler (bereits gemeldet)
+    final problem = imageProblem(picked);
     setState(() {
-      _image = bytes;
-      _mimeType = _mimeTypeOf(file);
-      _error = null;
+      _image = problem == null ? picked : null;
+      _mimeType = detectImageType(picked) ?? 'image/jpeg';
+      _error = problem;
     });
   }
 
-  /// Eigene Methode statt `final`-Variable mit Zuweisung im try-Block:
-  /// diese Form lieferte im Web-Release-Build falsche Ergebnisse
-  /// (siehe docs/implementation.md, Abschnitt Abweichungen/Probleme).
-  Future<XFile?> _pickFile(ImageSource source) async {
+  /// Wählt ein Bild und liest es in den Speicher.
+  ///
+  /// Eigene Methode mit `return` im try-Block statt einer `final`-Variable,
+  /// die im try zugewiesen wird: diese Form lieferte im Web-Release-Build
+  /// falsche Ergebnisse (siehe docs/implementation.md).
+  Future<Uint8List?> _pickImage(ImageSource source) async {
     try {
-      return await ImagePicker().pickImage(
+      final file = await ImagePicker().pickImage(
           source: source, maxWidth: _maxSide, maxHeight: _maxSide, imageQuality: 80);
+      if (file == null) return null;
+      final bytes = await file.readAsBytes();
+      await deleteTempFile(file.path); // NFR-01: keine Kopie auf dem Gerät lassen
+      return bytes;
     } catch (e) {
       debugPrint('Bildauswahl fehlgeschlagen: $e');
       if (mounted) setState(() => _error = 'Kamera oder Galerie nicht verfügbar.');
@@ -71,18 +74,13 @@ class _PhotoCaptureScreenState extends State<PhotoCaptureScreen> {
     }
   }
 
-  static String _mimeTypeOf(XFile file) {
-    final type = file.mimeType;
-    if (type != null && type.startsWith('image/')) return type;
-    final name = file.name.toLowerCase();
-    if (name.endsWith('.png')) return 'image/png';
-    if (name.endsWith('.webp')) return 'image/webp';
-    return 'image/jpeg';
-  }
-
   Future<void> _analyze() async {
     final image = _image;
     if (image == null || _busy) return;
+    if (_text.text.trim().length > maxTextLength) {
+      setState(() => _error = 'Die Zusatzangaben sind zu lang (max. $maxTextLength Zeichen).');
+      return;
+    }
     final request = ++_request;
     setState(() {
       _busy = true;
@@ -99,6 +97,7 @@ class _PhotoCaptureScreenState extends State<PhotoCaptureScreen> {
           date: widget.date,
           initialPositions: result.positions,
           isDemo: result.isDemo,
+          remainingToday: result.remainingToday,
         ),
       ));
     } on MealAnalysisException catch (e) {
@@ -109,11 +108,17 @@ class _PhotoCaptureScreenState extends State<PhotoCaptureScreen> {
   }
 
   /// US-03 AK4: Analyse abbrechen. Der Aufruf läuft im Hintergrund weiter,
-  /// sein Ergebnis wird aber verworfen.
-  void _cancel() => setState(() {
-        _request++;
-        _busy = false;
-      });
+  /// sein Ergebnis wird aber verworfen. Der Server hat den Versuch schon
+  /// gezählt; das wird offen gesagt (Review Paket 4, Fund 4).
+  void _cancel() {
+    setState(() {
+      _request++;
+      _busy = false;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('Analyse abgebrochen. Der Versuch zählt zum Tageslimit.'),
+    ));
+  }
 
   /// US-03 AK3: Ausweg über die manuelle Erfassung.
   void _manual() => Navigator.of(context).pushReplacement(MaterialPageRoute(
@@ -157,7 +162,7 @@ class _PhotoCaptureScreenState extends State<PhotoCaptureScreen> {
           TextField(
             controller: _text,
             enabled: !_busy,
-            maxLength: 500, // US-04 AK1
+            maxLength: maxTextLength, // US-04 AK1
             maxLines: 3,
             decoration: const InputDecoration(
               labelText: 'Zusatzangaben (optional)',

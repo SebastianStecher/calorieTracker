@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter/foundation.dart';
 
 import '../models/position.dart';
 
@@ -40,19 +40,25 @@ class MealAnalysisService {
 
   Future<MealAnalysisResult> analyze({required Uint8List image, required String mimeType, String? text}) async {
     final callable = _functions.httpsCallable('analyzeMeal', options: HttpsCallableOptions(timeout: timeout));
-    final HttpsCallableResult<dynamic> response;
     try {
-      response = await callable.call<dynamic>({
+      final response = await callable.call<dynamic>({
         'imageBase64': base64Encode(image),
         'mimeType': mimeType,
         if (text != null && text.trim().isNotEmpty) 'text': text.trim(),
       }).timeout(timeout + const Duration(seconds: 2)); // Sicherheitsnetz, falls das SDK nicht abbricht
+      return parseAnalysisResult(response.data);
+    } on MealAnalysisException {
+      rethrow;
     } on FirebaseFunctionsException catch (e) {
       throw MealAnalysisException(analysisErrorMessage(e.code));
     } on TimeoutException {
       throw MealAnalysisException(analysisErrorMessage('deadline-exceeded'));
+    } catch (e) {
+      // Alles andere (z. B. unerwartetes Antwortformat) nicht verschlucken:
+      // protokollieren und neutral melden (Review Paket 4, Fund 2).
+      debugPrint('Unerwarteter Fehler bei der Analyse: $e');
+      throw MealAnalysisException(analysisErrorMessage('internal'));
     }
-    return parseAnalysisResult(response.data);
   }
 }
 
@@ -66,7 +72,7 @@ String analysisErrorMessage(String code) {
     case 'unauthenticated':
       return 'Bitte erneut anmelden.';
     case 'invalid-argument':
-      return 'Das Foto konnte nicht verarbeitet werden.';
+      return 'Foto oder Text konnte nicht verarbeitet werden.';
     default: // deadline-exceeded, unavailable, internal, ...
       return 'Analyse derzeit nicht möglich.';
   }

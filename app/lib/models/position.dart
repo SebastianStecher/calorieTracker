@@ -39,7 +39,7 @@ class Position {
   double get carbs => grams * carbsPer100g / 100;
   double get fat => grams * fatPer100g / 100;
 
-  Position copyWith({int? grams}) => Position(
+  Position copyWith({int? grams, bool? fromUserText}) => Position(
         name: name,
         grams: grams ?? this.grams,
         kcalPer100g: kcalPer100g,
@@ -47,7 +47,7 @@ class Position {
         carbsPer100g: carbsPer100g,
         fatPer100g: fatPer100g,
         source: source,
-        fromUserText: fromUserText,
+        fromUserText: fromUserText ?? this.fromUserText,
         foodId: foodId,
       );
 

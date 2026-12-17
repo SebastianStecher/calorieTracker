@@ -63,7 +63,7 @@ Die App läuft lokal mit der **Firebase Emulator Suite**: Login, Datenbank und C
 
 | Werkzeug | Version | Prüfen mit |
 |---|---|---|
-| Flutter SDK (inkl. Dart) | aktuelle stabile Version | `flutter doctor` |
+| Flutter SDK (inkl. Dart) | 3.38 oder neuer (wegen image_picker) | `flutter --version` |
 | Google Chrome | aktuell | – |
 | Node.js | 22 | `node -v` |
 | Java (für die Emulatoren) | 21 oder neuer | `java -version` |
