@@ -26,6 +26,7 @@ class EntryEditorScreen extends StatefulWidget {
     required this.date,
     this.initialPositions = const [],
     this.start = EditorStart.none,
+    this.isDemo = false,
   });
 
   final String uid;
@@ -35,6 +36,9 @@ class EntryEditorScreen extends StatefulWidget {
   final String date;
   final List<Position> initialPositions;
   final EditorStart start;
+
+  /// Positionen stammen aus dem Demo-Modus der KI (keine echte Analyse).
+  final bool isDemo;
 
   @override
   State<EntryEditorScreen> createState() => _EntryEditorScreenState();
@@ -91,6 +95,20 @@ class _EntryEditorScreenState extends State<EntryEditorScreen> {
     return true;
   }
 
+  /// US-06 AK2: KI-Position durch ein Datenbank-Lebensmittel ersetzen.
+  /// Die Menge der KI-Position ist im Mengendialog vorausgefüllt.
+  Future<void> _replaceWithDatabaseFood(int index) async {
+    final old = _positions[index];
+    final position = await Navigator.of(context)
+        .push<Position>(MaterialPageRoute(builder: (_) => FoodSearchScreen(initialGrams: old.grams)));
+    if (position == null || !mounted) return;
+    setState(() {
+      _invalid.remove(_keys[index]);
+      _positions[index] = position;
+      _keys[index] = UniqueKey(); // neue Zeile, damit das Mengenfeld den neuen Wert zeigt
+    });
+  }
+
   void _setGrams(int index, int grams) => setState(() => _positions[index] = _positions[index].copyWith(grams: grams));
 
   Future<void> _save() async {
@@ -129,7 +147,9 @@ class _EntryEditorScreenState extends State<EntryEditorScreen> {
               color: Theme.of(context).colorScheme.tertiaryContainer,
               padding: const EdgeInsets.all(12),
               // US-03 AK2 / NFR-06: KI-Werte sind als Schätzung gekennzeichnet.
-              child: const Text('KI-Schätzung – bitte Mengen prüfen und bei Bedarf korrigieren.'),
+              child: Text(widget.isDemo
+                  ? 'Demo-Modus: Beispielwerte ohne echte KI. Bitte Mengen prüfen und korrigieren.'
+                  : 'KI-Schätzung – bitte Mengen prüfen und bei Bedarf korrigieren.'),
             ),
           Expanded(
             child: _positions.isEmpty
@@ -141,6 +161,7 @@ class _EntryEditorScreenState extends State<EntryEditorScreen> {
                       key: _keys[i],
                       position: _positions[i],
                       onGramsChanged: (g) => _setGrams(i, g),
+                      onReplace: _positions[i].source == PositionSource.ai ? () => _replaceWithDatabaseFood(i) : null,
                       onValidityChanged: (valid) => setState(() {
                         valid ? _invalid.remove(_keys[i]) : _invalid.add(_keys[i]);
                       }),
@@ -200,12 +221,16 @@ class _PositionTile extends StatefulWidget {
     required this.onGramsChanged,
     required this.onValidityChanged,
     required this.onDelete,
+    this.onReplace,
   });
 
   final Position position;
   final ValueChanged<int> onGramsChanged;
   final ValueChanged<bool> onValidityChanged;
   final VoidCallback onDelete;
+
+  /// Nur bei KI-Positionen gesetzt (US-06 AK2).
+  final VoidCallback? onReplace;
 
   @override
   State<_PositionTile> createState() => _PositionTileState();
@@ -264,6 +289,12 @@ class _PositionTileState extends State<_PositionTile> {
               },
             ),
           ),
+          if (widget.onReplace != null)
+            IconButton(
+              tooltip: '${p.name} durch Datenbank-Lebensmittel ersetzen',
+              icon: const Icon(Icons.swap_horiz),
+              onPressed: widget.onReplace,
+            ),
           IconButton(
             tooltip: '${p.name} entfernen',
             icon: const Icon(Icons.delete_outline),

@@ -12,7 +12,10 @@ import '../widgets/macro_text.dart';
 ///
 /// Gibt beim Schließen die gewählte [Position] zurück (oder null bei Abbruch).
 class FoodSearchScreen extends StatefulWidget {
-  const FoodSearchScreen({super.key});
+  const FoodSearchScreen({super.key, this.initialGrams = 100});
+
+  /// Vorbelegte Menge im Mengendialog (beim Ersetzen einer KI-Position deren Menge).
+  final int initialGrams;
 
   @override
   State<FoodSearchScreen> createState() => _FoodSearchScreenState();
@@ -56,7 +59,8 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   }
 
   Future<void> _choose(FoodProduct product) async {
-    final grams = await showDialog<int>(context: context, builder: (_) => GramsDialog(product: product));
+    final grams = await showDialog<int>(
+        context: context, builder: (_) => GramsDialog(product: product, initialGrams: widget.initialGrams));
     if (grams != null && mounted) Navigator.of(context).pop<Position>(product.toPosition(grams));
   }
 
@@ -113,19 +117,20 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
 
 /// Fragt die Menge in Gramm ab und zeigt die daraus berechneten kcal (US-08 AK3).
 class GramsDialog extends StatefulWidget {
-  const GramsDialog({super.key, required this.product});
+  const GramsDialog({super.key, required this.product, this.initialGrams = 100});
 
   final FoodProduct product;
+  final int initialGrams;
 
   @override
   State<GramsDialog> createState() => _GramsDialogState();
 }
 
 class _GramsDialogState extends State<GramsDialog> {
-  // Vorbelegt mit 100 und markiert: Wer sofort tippt, ersetzt den Wert
+  // Vorbelegt und markiert: Wer sofort tippt, ersetzt den Wert
   // (sonst würde aus "80" schnell "10080").
-  final _grams = TextEditingController(text: '100')
-    ..selection = const TextSelection(baseOffset: 0, extentOffset: 3);
+  late final _grams = TextEditingController(text: '${widget.initialGrams}')
+    ..selection = TextSelection(baseOffset: 0, extentOffset: '${widget.initialGrams}'.length);
 
   @override
   void dispose() {

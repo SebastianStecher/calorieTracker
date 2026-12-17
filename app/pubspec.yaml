@@ -41,6 +41,7 @@ dependencies:
   provider: ^6.1.6
   http: ^1.7.0
   mobile_scanner: ^7.5.1
+  image_picker: ^1.2.3
 
 dev_dependencies:
   flutter_test:

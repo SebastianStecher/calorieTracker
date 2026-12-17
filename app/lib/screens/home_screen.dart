@@ -10,6 +10,7 @@ import '../repositories/entry_repository.dart';
 import '../services/auth_service.dart';
 import 'entry_editor_screen.dart';
 import 'goal_screen.dart';
+import 'photo_capture_screen.dart';
 
 /// Tagesübersicht (US-12): Ziel, gegessene und offene kcal, Einträge von heute.
 class HomeScreen extends StatefulWidget {
@@ -59,27 +60,43 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// Auswahl, wie die Mahlzeit erfasst werden soll.
   Future<void> _chooseCaptureMethod() async {
-    final start = await showModalBottomSheet<EditorStart>(
+    final choice = await showModalBottomSheet<_Capture>(
       context: context,
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
+              leading: const Icon(Icons.photo_camera),
+              title: const Text('Foto analysieren'),
+              subtitle: const Text('KI erkennt die Mahlzeit, du prüfst das Ergebnis'),
+              onTap: () => Navigator.of(context).pop(_Capture.photo),
+            ),
+            ListTile(
               leading: const Icon(Icons.search),
               title: const Text('Lebensmittel suchen'),
-              onTap: () => Navigator.of(context).pop(EditorStart.search),
+              onTap: () => Navigator.of(context).pop(_Capture.search),
             ),
             ListTile(
               leading: const Icon(Icons.qr_code_scanner),
               title: const Text('Barcode scannen'),
-              onTap: () => Navigator.of(context).pop(EditorStart.barcode),
+              onTap: () => Navigator.of(context).pop(_Capture.barcode),
             ),
           ],
         ),
       ),
     );
-    if (start != null && mounted) _openEditor(start);
+    if (choice == null || !mounted) return;
+    switch (choice) {
+      case _Capture.photo:
+        Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => PhotoCaptureScreen(uid: widget.uid, date: _today),
+        ));
+      case _Capture.search:
+        _openEditor(EditorStart.search);
+      case _Capture.barcode:
+        _openEditor(EditorStart.barcode);
+    }
   }
 
   @override
@@ -135,6 +152,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 }
+
+/// Erfassungswege auf der Startseite.
+enum _Capture { photo, search, barcode }
 
 /// Ziel, gegessen und offen (US-12 AK1).
 class _BudgetCard extends StatelessWidget {
