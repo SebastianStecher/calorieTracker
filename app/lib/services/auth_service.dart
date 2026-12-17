@@ -37,7 +37,9 @@ class AuthService {
           ));
     } on AuthFailure catch (e) {
       // Hier ist die E-Mail bekannt; eine klarere Meldung verrät also nichts.
-      if (e.message == authErrorMessage('wrong-password')) throw const AuthFailure('Das Passwort ist falsch.');
+      if (e.code == 'wrong-password' || e.code == 'invalid-credential' || e.code == 'invalid-login-credentials') {
+        throw AuthFailure('Das Passwort ist falsch.', code: e.code);
+      }
       rethrow;
     }
   }
@@ -47,7 +49,7 @@ class AuthService {
     try {
       await action();
     } on FirebaseAuthException catch (e) {
-      throw AuthFailure(authErrorMessage(e.code));
+      throw AuthFailure(authErrorMessage(e.code), code: e.code);
     } on AuthFailure {
       rethrow;
     } catch (e) {
@@ -60,8 +62,14 @@ class AuthService {
 
 /// Fehler beim Anmelden oder Registrieren, mit Meldung für die Oberfläche.
 class AuthFailure implements Exception {
-  const AuthFailure(this.message);
+  const AuthFailure(this.message, {this.code});
   final String message;
+
+  /// Fehlercode von Firebase (z. B. `wrong-password`), falls vorhanden.
+  final String? code;
+
+  /// Das Konto existiert nicht mehr (z. B. schon gelöscht).
+  bool get accountGone => const {'user-not-found', 'user-disabled', 'user-token-expired'}.contains(code);
 
   @override
   String toString() => message;

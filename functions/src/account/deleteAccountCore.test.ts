@@ -39,11 +39,11 @@ describe("deleteAccountCore", () => {
     expect(calls).toEqual([]);
   });
 
-  it("löscht zuerst die Daten, dann das Konto (frische Anmeldung)", async () => {
+  it("löscht zuerst die Daten, dann das Konto, dann nachgekommene Daten", async () => {
     const { store, calls } = fakeStore();
     const result = await deleteAccountCore(store, { uid: "u1", authTime: NOW - 10 }, NOW);
     expect(result).toEqual({ deleted: true });
-    expect(calls).toEqual(["data:u1", "auth:u1"]);
+    expect(calls).toEqual(["data:u1", "auth:u1", "data:u1"]);
   });
 
   it("akzeptiert genau 5 Minuten, lehnt älter ab (US-22 AK1)", async () => {
@@ -81,6 +81,6 @@ describe("deleteAccountCore", () => {
     const { store, calls } = fakeStore({ failAuth: 1 });
     await expect(deleteAccountCore(store, { uid: "u1", authTime: NOW }, NOW)).rejects.toThrow();
     await deleteAccountCore(store, { uid: "u1", authTime: NOW }, NOW);
-    expect(calls).toEqual(["data:u1", "auth:u1", "data:u1", "auth:u1"]);
+    expect(calls).toEqual(["data:u1", "auth:u1", "data:u1", "auth:u1", "data:u1"]);
   });
 });

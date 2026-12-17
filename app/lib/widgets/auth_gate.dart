@@ -7,6 +7,7 @@ import '../repositories/profile_repository.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/goal_screen.dart';
 import '../screens/home_screen.dart';
+import '../services/account_service.dart';
 import '../services/auth_service.dart';
 
 /// Entscheidet anhand des Login-Status, welcher Bildschirm angezeigt wird:
@@ -73,6 +74,16 @@ class _ProfileGateState extends State<ProfileGate> {
 
   @override
   Widget build(BuildContext context) {
+    // Während das Konto gelöscht wird, verschwindet das Profil. Dann nicht
+    // die Ersteinrichtung oder einen Fehler zeigen, sondern warten, bis die
+    // Abmeldung kommt (Review Paket 5, Fund 6).
+    return ValueListenableBuilder<bool>(
+      valueListenable: context.read<AccountService>().deleting,
+      builder: (context, deleting, _) => deleting ? const _Loading() : _buildProfile(),
+    );
+  }
+
+  Widget _buildProfile() {
     return StreamBuilder<Profile?>(
       stream: _profile,
       builder: (context, snapshot) {

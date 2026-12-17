@@ -41,9 +41,13 @@ export async function deleteAccountCore(
 
   // Reihenfolge laut Architektur: zuerst die Daten, dann das Konto.
   // Bricht es dazwischen ab, bleibt ein Konto ohne Daten; ein erneuter
-  // Aufruf setzt einfach fort, weil beide Schritte wiederholbar sind.
+  // Aufruf setzt einfach fort, weil alle Schritte wiederholbar sind.
   await store.deleteUserData(auth.uid);
   await store.deleteAuthUser(auth.uid);
+  // Ein schon ausgestelltes Login-Token gilt noch bis zu 1 h. Hat ein zweites
+  // Gerät oder eine laufende Analyse während des Löschens geschrieben, wird
+  // das hier entfernt (Review Paket 5, Fund 1).
+  await store.deleteUserData(auth.uid);
   return { deleted: true };
 }
 

@@ -5,8 +5,12 @@ import 'package:flutter/foundation.dart';
 
 /// Fehler beim Löschen des Kontos, mit Meldung für die Oberfläche.
 class AccountDeletionException implements Exception {
-  const AccountDeletionException(this.message);
+  const AccountDeletionException(this.message, {required this.code});
   final String message;
+  final String code;
+
+  /// Fehler am Server oder im Netz: ein zweiter Versuch kann klappen.
+  bool get retryable => code != 'failed-precondition' && code != 'unauthenticated';
 
   @override
   String toString() => message;
@@ -22,19 +26,39 @@ class AccountService {
 
   final FirebaseFunctions _functions;
 
-  static const timeout = Duration(seconds: 60);
+  /// Etwas länger als das Zeitlimit der Function (60 s), damit die App
+  /// nicht aufgibt, während am Server noch gelöscht wird.
+  static const timeout = Duration(seconds: 75);
+
+  /// true, solange gelöscht wird. Die ProfileGate zeigt dann einen
+  /// Ladebildschirm statt der Ersteinrichtung, wenn das Profil verschwindet
+  /// (Review Paket 5, Fund 6).
+  final deleting = ValueNotifier<bool>(false);
 
   Future<void> deleteAccount() async {
+    deleting.value = true;
+    try {
+      await _call();
+    } catch (_) {
+      deleting.value = false;
+      rethrow;
+    }
+    // Bei Erfolg bleibt das Flag gesetzt, bis abgemeldet ist (resetAfterSignOut).
+  }
+
+  void resetAfterSignOut() => deleting.value = false;
+
+  Future<void> _call() async {
     final callable = _functions.httpsCallable('deleteAccount', options: HttpsCallableOptions(timeout: timeout));
     try {
       await callable.call<dynamic>(<String, dynamic>{}).timeout(timeout + const Duration(seconds: 2));
     } on FirebaseFunctionsException catch (e) {
-      throw AccountDeletionException(deletionErrorMessage(e.code));
+      throw AccountDeletionException(deletionErrorMessage(e.code), code: e.code);
     } on TimeoutException {
-      throw AccountDeletionException(deletionErrorMessage('deadline-exceeded'));
+      throw AccountDeletionException(deletionErrorMessage('deadline-exceeded'), code: 'deadline-exceeded');
     } catch (e) {
       debugPrint('Unerwarteter Fehler beim Löschen des Kontos: $e');
-      throw AccountDeletionException(deletionErrorMessage('internal'));
+      throw AccountDeletionException(deletionErrorMessage('internal'), code: 'internal');
     }
   }
 }

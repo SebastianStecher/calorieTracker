@@ -30,7 +30,9 @@ const store: AccountStore = {
   },
 };
 
-export const deleteAccount = onCall({ timeoutSeconds: 120 }, async (request) => {
+// 60 s: Die App wartet etwas länger (75 s), damit sie nicht abbricht, während
+// hier noch gelöscht wird (Review Paket 5, Fund 2).
+export const deleteAccount = onCall({ timeoutSeconds: 60 }, async (request) => {
   const auth = request.auth
     ? { uid: request.auth.uid, authTime: request.auth.token.auth_time }
     : undefined;

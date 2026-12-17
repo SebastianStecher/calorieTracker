@@ -43,28 +43,43 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
     });
     final auth = context.read<AuthService>();
     final account = context.read<AccountService>();
-    final messenger = ScaffoldMessenger.of(context);
     try {
       await auth.reauthenticate(_password.text); // US-22 AK1
       await account.deleteAccount(); // US-22 AK2
     } on AuthFailure catch (e) {
+      // Konto gibt es nicht mehr: Ein früherer Versuch hat am Server schon
+      // fertig gelöscht, die App hatte nur keine Antwort mehr bekommen.
+      if (e.accountGone) return _finish(auth, account);
       _fail(e.message);
       return;
     } on AccountDeletionException catch (e) {
-      _serverFailed = true;
-      _fail(e.message);
+      _fail(e.message, serverFailed: e.retryable);
       return;
     }
-    // US-22 AK3: abmelden. Die AuthGate zeigt danach den Login.
-    messenger.showSnackBar(const SnackBar(content: Text('Dein Konto und alle Daten wurden gelöscht.')));
-    await auth.signOut();
+    await _finish(auth, account);
   }
 
-  void _fail(String message) {
+  /// US-22 AK3: abmelden. Die AuthGate zeigt danach den Login.
+  Future<void> _finish(AuthService auth, AccountService account) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await auth.signOut();
+    } catch (e) {
+      debugPrint('Abmelden nach dem Löschen fehlgeschlagen: $e');
+      account.resetAfterSignOut();
+      _fail('Konto gelöscht, Abmelden fehlgeschlagen. Bitte die App neu starten.');
+      return;
+    }
+    account.resetAfterSignOut();
+    messenger.showSnackBar(const SnackBar(content: Text('Dein Konto und alle Daten wurden gelöscht.')));
+  }
+
+  void _fail(String message, {bool serverFailed = false}) {
     if (!mounted) return;
     setState(() {
       _busy = false;
       _error = message;
+      _serverFailed = serverFailed;
     });
   }
 
