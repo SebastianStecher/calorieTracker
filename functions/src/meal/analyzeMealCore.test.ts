@@ -1,3 +1,4 @@
+import { HttpsError } from "firebase-functions/v2/https";
 import { describe, expect, it } from "vitest";
 
 import { DemoAnalyzer, MealAnalyzer } from "./analyzer.js";
@@ -19,7 +20,7 @@ class MemoryUsage implements UsageCounter {
 const analyzeMealCore = (d: Omit<CoreDeps, "usage"> & { usage?: UsageCounter }, raw: unknown) =>
   core({ usage: new MemoryUsage(), ...d }, "uid-1", raw);
 
-const IMAGE = Buffer.from("fake-jpeg").toString("base64");
+const IMAGE = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(100)]).toString("base64");
 const deps = { analyzer: new DemoAnalyzer() };
 
 const analyzerReturning = (raw: unknown): MealAnalyzer => ({ mode: "vertex", analyze: async () => raw });
@@ -81,7 +82,8 @@ describe("Prüfung der KI-Antwort (FR-04)", () => {
     });
 
   it("gültige Antwort wird durchgereicht", async () => {
-    const r = await analyzeMealCore({ analyzer: analyzerReturning({ positions: [valid] }) }, input);
+    // Mit passendem Nutzertext bleibt fromUserText erhalten (siehe Iteration 5).
+    const r = await analyzeMealCore({ analyzer: analyzerReturning({ positions: [valid] }) }, { ...input, text: "150 g Reis" });
     expect(r.positions).toEqual([valid]);
     expect(r.mode).toBe("vertex");
   });
@@ -138,11 +140,54 @@ describe("Tageslimit (NFR-03)", () => {
   it("KI nicht erreichbar: Versuch wird zurückgegeben, Fehler unavailable", async () => {
     const usage = new MemoryUsage();
     const broken: MealAnalyzer = { mode: "vertex", analyze: async () => { throw new Error("ECONNRESET"); } };
+    // (Netzwerkfehler ohne HTTP-Status gilt als vorübergehend)
     await expect(analyzeMealCore({ analyzer: broken, usage }, input)).rejects.toMatchObject({ code: "unavailable" });
     expect(usage.count).toBe(0);
   });
   it("todayInVienna: 23:30 UTC im Winter ist in Wien schon der nächste Tag", () => {
     expect(todayInVienna(new Date("2026-12-17T23:30:00Z"))).toBe("2026-12-18");
     expect(todayInVienna(new Date("2026-12-17T22:30:00Z"))).toBe("2026-12-17");
+  });
+});
+
+describe("Härtung nach Review (Iteration 5)", () => {
+  const input = { imageBase64: IMAGE, mimeType: "image/jpeg" };
+  const valid = { name: "Reis", grams: 150, kcalPer100g: 130, proteinPer100g: 2.7, carbsPer100g: 28, fatPer100g: 0.3, fromUserText: true };
+  it("lehnt Data-URLs und Nicht-Base64 ab", async () => {
+    await expect(analyzeMealCore(deps, { imageBase64: "data:image/jpeg;base64," + IMAGE, mimeType: "image/jpeg" })).rejects.toMatchObject({ code: "invalid-argument" });
+    await expect(analyzeMealCore(deps, { imageBase64: "kein base64!", mimeType: "image/jpeg" })).rejects.toMatchObject({ code: "invalid-argument" });
+  });
+  it("lehnt Dateien ab, die nicht zum angegebenen Bildformat passen", async () => {
+    const pdf = Buffer.from("%PDF-1.7 ....").toString("base64");
+    await expect(analyzeMealCore(deps, { imageBase64: pdf, mimeType: "image/jpeg" })).rejects.toMatchObject({ code: "invalid-argument" });
+  });
+  it("fromUserText nur, wenn die Grammzahl im Text steht (FR-05)", async () => {
+    const r = await analyzeMealCore({ analyzer: analyzerReturning({ positions: [valid] }) }, { ...input, text: "Reis, gewogen 200 g" });
+    expect(r.positions[0].fromUserText).toBe(false);
+    const ok = await analyzeMealCore({ analyzer: analyzerReturning({ positions: [valid] }) }, { ...input, text: "150 g Reis" });
+    expect(ok.positions[0].fromUserText).toBe(true);
+  });
+  it("Makros über 100 g pro 100 g werden abgelehnt", async () => {
+    await expect(
+      analyzeMealCore({ analyzer: analyzerReturning({ positions: [{ ...valid, proteinPer100g: 60, carbsPer100g: 60 }] }) }, input),
+    ).rejects.toMatchObject({ code: "not-found" });
+  });
+  it("Zeitlimit (deadline-exceeded) gibt den Versuch nicht zurück", async () => {
+    const usage = new MemoryUsage();
+    const slow: MealAnalyzer = { mode: "vertex", analyze: async () => { throw new HttpsError("deadline-exceeded", "zu langsam"); } };
+    await expect(analyzeMealCore({ analyzer: slow, usage }, input)).rejects.toMatchObject({ code: "deadline-exceeded" });
+    expect(usage.count).toBe(1);
+  });
+  it("Konfigurationsfehler (403) -> internal, Versuch zählt", async () => {
+    const usage = new MemoryUsage();
+    const forbidden: MealAnalyzer = { mode: "vertex", analyze: async () => { throw Object.assign(new Error("API not enabled"), { status: 403 }); } };
+    await expect(analyzeMealCore({ analyzer: forbidden, usage }, input)).rejects.toMatchObject({ code: "internal" });
+    expect(usage.count).toBe(1);
+  });
+  it("Fehler beim Zurückgeben des Versuchs verdeckt den eigentlichen Fehler nicht", async () => {
+    const usage = new MemoryUsage();
+    usage.release = async () => { throw new Error("Firestore weg"); };
+    const broken: MealAnalyzer = { mode: "vertex", analyze: async () => { throw Object.assign(new Error("503"), { status: 503 }); } };
+    await expect(analyzeMealCore({ analyzer: broken, usage }, input)).rejects.toMatchObject({ code: "unavailable" });
   });
 });

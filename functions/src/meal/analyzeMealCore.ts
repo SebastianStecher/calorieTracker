@@ -7,7 +7,14 @@ import { HttpsError } from "firebase-functions/v2/https";
 
 import { MealAnalyzer } from "./analyzer.js";
 import { UsageCounter } from "./usageLimit.js";
-import { AnalysisResponse, AnalyzeMealInput, AnalyzeMealResult, MAX_IMAGE_BYTES } from "./schemas.js";
+import {
+  AnalysisResponse,
+  AnalyzeMealInput,
+  AnalyzeMealResult,
+  AnalyzedPosition,
+  MAX_IMAGE_BYTES,
+  matchesImageType,
+} from "./schemas.js";
 
 export interface CoreDeps {
   analyzer: MealAnalyzer;
@@ -24,11 +31,7 @@ export async function analyzeMealCore(deps: CoreDeps, uid: string, rawInput: unk
   try {
     raw = await deps.analyzer.analyze(input.imageBase64, input.mimeType, input.text);
   } catch (error) {
-    if (error instanceof HttpsError && error.code !== "unavailable") throw error;
-    // KI gar nicht erreichbar: Versuch zurückgeben, Nutzer:in soll dafür nicht zahlen.
-    logger.error("KI-Dienst nicht erreichbar", { error: String(error) });
-    await deps.usage.release(uid, date);
-    throw error instanceof HttpsError ? error : new HttpsError("unavailable", "Analyse derzeit nicht möglich.");
+    throw await handleAnalyzerError(deps, uid, date, error);
   }
 
   // FR-04: Antworten, die nicht exakt dem Schema entsprechen, werden wie
@@ -39,7 +42,42 @@ export async function analyzeMealCore(deps: CoreDeps, uid: string, rawInput: unk
     throw noFoodDetected();
   }
   if (parsed.data.positions.length === 0) throw noFoodDetected();
-  return { positions: parsed.data.positions, mode: deps.analyzer.mode, remainingToday: remaining };
+  const positions = parsed.data.positions.map((p) => checkUserText(p, input.text));
+  return { positions, mode: deps.analyzer.mode, remainingToday: remaining };
+}
+
+/**
+ * FR-05 nicht nur dem Modell überlassen: "vom Nutzer angegeben" nur dann,
+ * wenn die Grammzahl tatsächlich im Freitext vorkommt.
+ */
+function checkUserText(p: AnalyzedPosition, text: string | undefined): AnalyzedPosition {
+  if (!p.fromUserText) return p;
+  const numbers: string[] = (text ?? "").match(/\d+/g) ?? [];
+  return numbers.includes(String(p.grams)) ? p : { ...p, fromUserText: false };
+}
+
+/**
+ * Ordnet Fehler beim KI-Aufruf ein (Review analyzeMeal, Fund 4):
+ * - eigene HttpsError (z. B. Zeitlimit) unverändert weitergeben; der Versuch zählt
+ * - vorübergehende Fehler (Netzwerk, 429, 5xx): "unavailable", Versuch zurückgeben
+ * - alles andere (z. B. 403 API nicht aktiviert): Konfigurationsfehler, "internal"
+ */
+async function handleAnalyzerError(deps: CoreDeps, uid: string, date: string, error: unknown): Promise<HttpsError> {
+  if (error instanceof HttpsError) return error;
+  const status = (error as { status?: number }).status;
+  const transient = status === undefined || status === 429 || status >= 500;
+  if (!transient) {
+    logger.error("KI-Aufruf fehlgeschlagen (Konfiguration?)", { status, error: String(error) });
+    return new HttpsError("internal", "Analyse derzeit nicht möglich.");
+  }
+  logger.error("KI-Dienst nicht erreichbar", { status, error: String(error) });
+  try {
+    // Nutzer:in soll für einen Ausfall des Dienstes kein Kontingent verlieren.
+    await deps.usage.release(uid, date);
+  } catch (releaseError) {
+    logger.error("Zähler konnte nicht zurückgesetzt werden", { error: String(releaseError) });
+  }
+  return new HttpsError("unavailable", "Analyse derzeit nicht möglich.");
 }
 
 function parseInput(raw: unknown): AnalyzeMealInput {
@@ -48,9 +86,13 @@ function parseInput(raw: unknown): AnalyzeMealInput {
     throw new HttpsError("invalid-argument", "Ungültige Anfrage: " + parsed.error.issues[0].message);
   }
   // Base64 → Bytes: 4 Zeichen kodieren 3 Bytes.
-  const bytes = Math.floor((parsed.data.imageBase64.length * 3) / 4);
-  if (bytes > MAX_IMAGE_BYTES) {
+  const size = Math.floor((parsed.data.imageBase64.length * 3) / 4);
+  if (size > MAX_IMAGE_BYTES) {
     throw new HttpsError("invalid-argument", "Bild zu groß (max. 2 MB, bitte auf 1024 px verkleinern).");
+  }
+  const head = Buffer.from(parsed.data.imageBase64.slice(0, 24), "base64");
+  if (!matchesImageType(head, parsed.data.mimeType)) {
+    throw new HttpsError("invalid-argument", "Die Datei ist kein Bild im angegebenen Format.");
   }
   return parsed.data;
 }

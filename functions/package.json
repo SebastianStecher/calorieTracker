@@ -1,6 +1,6 @@
 {
   "name": "kalorientracker-functions",
-  "description": "Cloud Functions des KI-Kalorientrackers (analyzeMeal, deleteAccount)",
+  "description": "Cloud Functions des KI-Kalorientrackers",
   "private": true,
   "main": "lib/index.js",
   "engines": {

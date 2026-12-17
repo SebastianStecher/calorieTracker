@@ -12,7 +12,7 @@ import { HttpsError } from "firebase-functions/v2/https";
 import { z } from "zod";
 
 import { MealAnalyzer } from "./analyzer.js";
-import { buildPrompt } from "./prompt.js";
+import { buildUserPrompt, SYSTEM_INSTRUCTION } from "./prompt.js";
 import { AnalysisResponse } from "./schemas.js";
 
 /** Teil des SDK, den wir nutzen; in Tests durch eine Attrappe ersetzbar. */
@@ -26,7 +26,10 @@ export interface VertexOptions {
   project: string;
   location: string;
   model: string;
-  /** Interne Grenze für den KI-Aufruf; die App bricht nach 30 s ab (US-03 AK3). */
+  /**
+   * Interne Grenze für den KI-Aufruf. Die App bricht nach 30 s ab (US-03 AK3);
+   * mit Kaltstart, Zähler und Upload muss die Antwort davor fertig sein.
+   */
   timeoutMs?: number;
   client?: GenerateContentClient;
 }
@@ -49,12 +52,13 @@ export class VertexAnalyzer implements MealAnalyzer {
 
   async analyze(imageBase64: string, mimeType: string, text: string | undefined): Promise<unknown> {
     const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), this.options.timeoutMs ?? 25_000);
+    const timer = setTimeout(() => abort.abort(), this.options.timeoutMs ?? 20_000);
     try {
       const response = await this.client.models.generateContent({
         model: this.options.model,
-        contents: [{ role: "user", parts: [{ text: buildPrompt(text) }, { inlineData: { mimeType, data: imageBase64 } }] }],
+        contents: [{ role: "user", parts: [{ text: buildUserPrompt(text) }, { inlineData: { mimeType, data: imageBase64 } }] }],
         config: {
+          systemInstruction: SYSTEM_INSTRUCTION,
           responseMimeType: "application/json",
           responseJsonSchema: RESPONSE_JSON_SCHEMA,
           temperature: 0, // möglichst gleiche Antwort auf gleiche Eingabe (Testserie FR-05)
