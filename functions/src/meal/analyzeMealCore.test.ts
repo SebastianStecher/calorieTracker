@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+
+import { DemoAnalyzer, MealAnalyzer } from "./analyzer.js";
+import { analyzeMealCore } from "./analyzeMealCore.js";
+
+const IMAGE = Buffer.from("fake-jpeg").toString("base64");
+const deps = { analyzer: new DemoAnalyzer() };
+
+const analyzerReturning = (raw: unknown): MealAnalyzer => ({ mode: "vertex", analyze: async () => raw });
+
+describe("analyzeMealCore – Eingabeprüfung", () => {
+  it("lehnt fehlendes Bild ab", async () => {
+    await expect(analyzeMealCore(deps, { mimeType: "image/jpeg" })).rejects.toMatchObject({ code: "invalid-argument" });
+  });
+  it("lehnt Freitext über 500 Zeichen ab (US-04 AK1)", async () => {
+    await expect(
+      analyzeMealCore(deps, { imageBase64: IMAGE, mimeType: "image/jpeg", text: "x".repeat(501) }),
+    ).rejects.toMatchObject({ code: "invalid-argument" });
+  });
+  it("lehnt Bilder über 2 MB ab", async () => {
+    const big = "A".repeat(3 * 1024 * 1024);
+    await expect(analyzeMealCore(deps, { imageBase64: big, mimeType: "image/jpeg" })).rejects.toMatchObject({
+      code: "invalid-argument",
+    });
+  });
+  it("lehnt unbekannte Bildformate ab", async () => {
+    await expect(analyzeMealCore(deps, { imageBase64: IMAGE, mimeType: "image/gif" })).rejects.toMatchObject({
+      code: "invalid-argument",
+    });
+  });
+});
+
+describe("Demo-Modus", () => {
+  it("übernimmt Grammangaben aus dem Text exakt (US-04 AK2)", async () => {
+    const r = await analyzeMealCore(deps, { imageBase64: IMAGE, mimeType: "image/jpeg", text: "150 g Reis gewogen" });
+    const reis = r.positions.find((p) => p.name.startsWith("Reis"))!;
+    expect(reis.grams).toBe(150);
+    expect(reis.fromUserText).toBe(true);
+    expect(r.mode).toBe("demo");
+  });
+  it("ergänzt im Text genannte Lebensmittel, EL als Schätzung (US-04 AK3)", async () => {
+    const r = await analyzeMealCore(deps, { imageBase64: IMAGE, mimeType: "image/jpeg", text: "+ 1 EL Olivenöl" });
+    const oel = r.positions.find((p) => p.name === "Olivenöl")!;
+    expect(oel.grams).toBeGreaterThanOrEqual(5);
+    expect(oel.grams).toBeLessThanOrEqual(20);
+    expect(oel.fromUserText).toBe(false);
+  });
+});
+
+describe("Ergebnis", () => {
+  it("leere Liste ergibt NO_FOOD_DETECTED (US-03 AK3)", async () => {
+    await expect(
+      analyzeMealCore({ analyzer: analyzerReturning({ positions: [] }) }, { imageBase64: IMAGE, mimeType: "image/jpeg" }),
+    ).rejects.toMatchObject({ code: "not-found", details: { reason: "NO_FOOD_DETECTED" } });
+  });
+});

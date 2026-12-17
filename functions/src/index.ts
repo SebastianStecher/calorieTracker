@@ -13,3 +13,5 @@ import { initializeApp } from "firebase-admin/app";
 setGlobalOptions({ region: "europe-west3", maxInstances: 5 });
 
 initializeApp();
+
+export { analyzeMeal } from "./analyzeMeal.js";
