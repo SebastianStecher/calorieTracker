@@ -1,7 +1,7 @@
 # KI-Kalorientracker (Arbeitstitel)
 
 Projekt im Rahmen der LV *Principles of AI-based Software Engineering*, FH Technikum Wien.
-Team: 3 Personen · Plattform: Mobile App (Flutter) · Stand: Phase 2 – Architektur & Design
+Team: 3 Personen · Plattform: Mobile App (Flutter) · Stand: Phase 3 – Implementierung
 
 ## Projektidee
 
@@ -54,6 +54,83 @@ Bis zum Ende der LV entsteht ein **funktionsfähiger Prototyp** als Flutter-App,
   - KI-Modell mit Bildverarbeitung (kostenpflichtig pro Anfrage)
 - **Backend:** Wird für Benutzerkonten, öffentlich geteilte Lebensmittel und die sichere Anbindung des KI-Dienstes benötigt. Der API-Schlüssel darf nicht in der App liegen.
 - **Abgrenzung:** Die App ist kein Medizinprodukt und gibt keine Ernährungs- oder Gesundheitsberatung. KI-Werte sind Schätzungen und werden als solche gekennzeichnet.
+
+## Setup und Start
+
+Die App läuft lokal mit der **Firebase Emulator Suite**: Login, Datenbank und Cloud Functions laufen auf dem eigenen Rechner. Dafür ist **kein Google-Konto und kein Firebase-Projekt nötig**. Verwendet wird das Demo-Projekt `demo-kalorientracker`, das nur lokal existiert.
+
+### Voraussetzungen
+
+| Werkzeug | Version | Prüfen mit |
+|---|---|---|
+| Flutter SDK (inkl. Dart) | aktuelle stabile Version | `flutter doctor` |
+| Google Chrome | aktuell | – |
+| Node.js | 22 | `node -v` |
+| Java (für die Emulatoren) | 21 oder neuer | `java -version` |
+| Firebase CLI | aktuell | `firebase --version` |
+| VS Code mit Erweiterung „Flutter" | – | – |
+
+Firebase CLI installieren: `npm install -g firebase-tools`
+
+### Einmalige Installation
+
+```bash
+git clone https://github.com/SebastianStecher/calorietracker.git
+cd calorietracker
+
+# Abhängigkeiten der Cloud Functions installieren und bauen
+cd functions
+npm install
+npm run build
+cd ..
+
+# Abhängigkeiten der App installieren
+cd app
+flutter pub get
+cd ..
+```
+
+### Starten
+
+**1. Terminal – Emulatoren starten** (im Projektordner):
+
+```bash
+firebase emulators:start
+```
+
+Die Emulator-Oberfläche ist danach unter http://localhost:4000 erreichbar. Dort sieht man angelegte Konten (Authentication) und gespeicherte Daten (Firestore).
+
+**2. App starten:** In VS Code unter „Ausführen und Debuggen" die Konfiguration **„App (Chrome, lokale Emulatoren)"** wählen und starten. Alternativ im Terminal:
+
+```bash
+cd app
+flutter run -d chrome --web-port 5500
+```
+
+### Konfiguration
+
+Im Code stehen keine Zugangsdaten. Alle Werte werden beim Start über `--dart-define` übergeben; ohne Angabe gelten die Standardwerte für den lokalen Betrieb.
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `USE_EMULATORS` | `true` | mit lokalen Emulatoren verbinden |
+| `EMULATOR_HOST` | `localhost` | Rechner, auf dem die Emulatoren laufen |
+| `FIREBASE_PROJECT_ID` | `demo-kalorientracker` | Firebase-Projekt |
+| `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_MESSAGING_SENDER_ID` | Demo-Werte | nur für ein echtes Firebase-Projekt nötig |
+
+Die Cloud Functions lesen ihre Konfiguration aus `functions/.env` (Vorlage: [`functions/.env.example`](functions/.env.example)). Diese Datei wird nicht committet.
+
+### Projektstruktur
+
+```
+app/              Flutter-App (Android und Web)
+  lib/config/     Konfiguration (--dart-define)
+  lib/screens/    Bildschirme
+functions/        Cloud Functions (TypeScript)
+firestore.rules   Zugriffsregeln der Datenbank
+firebase.json     Firebase- und Emulator-Konfiguration
+docs/             Dokumentation aller Phasen
+```
 
 ## Dokumentation
 

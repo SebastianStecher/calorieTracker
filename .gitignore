@@ -1,0 +1,12 @@
+# Firebase CLI und Emulatoren
+.firebase/
+*-debug.log
+emulator-data/
+
+# Betriebssystem / Editor
+.DS_Store
+Thumbs.db
+.idea/
+
+# Lokale Konfiguration mit echten Projektwerten (siehe README, Konfiguration)
+app/config/*.local.json

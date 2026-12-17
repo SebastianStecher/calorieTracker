@@ -1,0 +1,47 @@
+rules_version = '2';
+
+// Zugriffsregeln laut docs/architecture.md, Abschnitt 6.4.
+// Grundsatz: Jede Person sieht und schreibt nur Daten unter users/{eigene uid}.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Tagesziel 800–6000 kcal (US-02 AK1)
+    function validProfile(data) {
+      return data.dailyGoalKcal is int
+          && data.dailyGoalKcal >= 800
+          && data.dailyGoalKcal <= 6000;
+    }
+
+    // Pflichtfelder eines Eintrags; mindestens eine Position (US-06 AK5)
+    function validEntry(data) {
+      return data.keys().hasAll(['date', 'createdAt', 'totalKcal', 'positions'])
+          && data.date is string
+          && data.createdAt is timestamp
+          && data.totalKcal is int
+          && data.totalKcal >= 0
+          && data.positions is list
+          && data.positions.size() > 0;
+    }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validProfile(request.resource.data);
+      // Löschen nur über die Cloud Function deleteAccount (US-22)
+
+      match /entries/{entryId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && validEntry(request.resource.data);
+        // update/delete nicht im MVP (US-21 ist Should)
+      }
+
+      // Zähler für das KI-Tageslimit (NFR-03): nur lesen, schreiben nur die Cloud Function
+      match /aiUsage/{day} {
+        allow read: if isOwner(uid);
+      }
+    }
+  }
+}
