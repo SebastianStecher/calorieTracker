@@ -6,14 +6,33 @@
  * nirgends gespeichert (NFR-01).
  */
 import { getFirestore } from "firebase-admin/firestore";
+import { logger } from "firebase-functions";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 
 import { DemoAnalyzer, MealAnalyzer } from "./meal/analyzer.js";
 import { analyzeMealCore } from "./meal/analyzeMealCore.js";
 import { FirestoreUsageCounter } from "./meal/usageLimit.js";
+import { VertexAnalyzer } from "./meal/vertexAnalyzer.js";
 
+/**
+ * Wählt die KI anhand von functions/.env (Vorlage: .env.example):
+ * AI_MODE=vertex → Gemini über Vertex AI, sonst Demo-Modus.
+ * Ein Demo-Projekt (Projekt-ID "demo-...") hat keine echte KI; dort bleibt
+ * es beim Demo-Modus, auch wenn vertex eingestellt ist.
+ */
 function createAnalyzer(): MealAnalyzer {
-  // AI_MODE kommt aus functions/.env (Vorlage: .env.example).
+  const project = process.env.GCLOUD_PROJECT ?? "";
+  if (process.env.AI_MODE === "vertex") {
+    if (project.startsWith("demo-")) {
+      logger.warn("AI_MODE=vertex, aber Demo-Projekt ohne Google Cloud – nutze Demo-Modus.");
+    } else {
+      return new VertexAnalyzer({
+        project,
+        location: process.env.AI_LOCATION ?? "europe-west3",
+        model: process.env.AI_MODEL ?? "gemini-2.5-flash",
+      });
+    }
+  }
   return new DemoAnalyzer();
 }
 
