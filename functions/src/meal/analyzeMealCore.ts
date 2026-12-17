@@ -6,15 +6,30 @@ import { logger } from "firebase-functions";
 import { HttpsError } from "firebase-functions/v2/https";
 
 import { MealAnalyzer } from "./analyzer.js";
+import { UsageCounter } from "./usageLimit.js";
 import { AnalysisResponse, AnalyzeMealInput, AnalyzeMealResult, MAX_IMAGE_BYTES } from "./schemas.js";
 
 export interface CoreDeps {
   analyzer: MealAnalyzer;
+  usage: UsageCounter;
 }
 
-export async function analyzeMealCore(deps: CoreDeps, rawInput: unknown): Promise<AnalyzeMealResult> {
+export async function analyzeMealCore(deps: CoreDeps, uid: string, rawInput: unknown): Promise<AnalyzeMealResult> {
+  // Erst prüfen, dann zählen: Eine ungültige Anfrage verbraucht kein Kontingent.
   const input = parseInput(rawInput);
-  const raw = await deps.analyzer.analyze(input.imageBase64, input.mimeType, input.text);
+  // NFR-03: Jeder Versuch zählt, auch ohne Ergebnis, weil auch er Kosten verursacht.
+  const { date, remaining } = await deps.usage.reserve(uid);
+
+  let raw: unknown;
+  try {
+    raw = await deps.analyzer.analyze(input.imageBase64, input.mimeType, input.text);
+  } catch (error) {
+    if (error instanceof HttpsError && error.code !== "unavailable") throw error;
+    // KI gar nicht erreichbar: Versuch zurückgeben, Nutzer:in soll dafür nicht zahlen.
+    logger.error("KI-Dienst nicht erreichbar", { error: String(error) });
+    await deps.usage.release(uid, date);
+    throw error instanceof HttpsError ? error : new HttpsError("unavailable", "Analyse derzeit nicht möglich.");
+  }
 
   // FR-04: Antworten, die nicht exakt dem Schema entsprechen, werden wie
   // "keine Lebensmittel erkannt" behandelt. Die App bekommt nie ungeprüfte Daten.
@@ -24,7 +39,7 @@ export async function analyzeMealCore(deps: CoreDeps, rawInput: unknown): Promis
     throw noFoodDetected();
   }
   if (parsed.data.positions.length === 0) throw noFoodDetected();
-  return { positions: parsed.data.positions, mode: deps.analyzer.mode };
+  return { positions: parsed.data.positions, mode: deps.analyzer.mode, remainingToday: remaining };
 }
 
 function parseInput(raw: unknown): AnalyzeMealInput {

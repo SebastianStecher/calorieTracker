@@ -1,7 +1,23 @@
 import { describe, expect, it } from "vitest";
 
 import { DemoAnalyzer, MealAnalyzer } from "./analyzer.js";
-import { analyzeMealCore } from "./analyzeMealCore.js";
+import { analyzeMealCore as core, CoreDeps } from "./analyzeMealCore.js";
+import { dailyLimitReached, DAILY_LIMIT, todayInVienna, UsageCounter } from "./usageLimit.js";
+
+/** Zähler im Speicher statt in Firestore, für schnelle Tests. */
+class MemoryUsage implements UsageCounter {
+  count = 0;
+  async reserve() {
+    if (this.count >= DAILY_LIMIT) throw dailyLimitReached();
+    this.count++;
+    return { date: "2026-12-18", remaining: DAILY_LIMIT - this.count };
+  }
+  async release() {
+    this.count--;
+  }
+}
+const analyzeMealCore = (d: Omit<CoreDeps, "usage"> & { usage?: UsageCounter }, raw: unknown) =>
+  core({ usage: new MemoryUsage(), ...d }, "uid-1", raw);
 
 const IMAGE = Buffer.from("fake-jpeg").toString("base64");
 const deps = { analyzer: new DemoAnalyzer() };
@@ -93,5 +109,40 @@ describe("Prüfung der KI-Antwort (FR-04)", () => {
   });
   it("mehr als 20 Positionen", async () => {
     await rejects({ positions: Array(21).fill(valid) });
+  });
+});
+
+describe("Tageslimit (NFR-03)", () => {
+  const input = { imageBase64: IMAGE, mimeType: "image/jpeg" };
+  it("31. Anfrage wird abgelehnt", async () => {
+    const usage = new MemoryUsage();
+    for (let i = 0; i < DAILY_LIMIT; i++) await analyzeMealCore({ analyzer: new DemoAnalyzer(), usage }, input);
+    await expect(analyzeMealCore({ analyzer: new DemoAnalyzer(), usage }, input)).rejects.toMatchObject({
+      code: "resource-exhausted",
+    });
+  });
+  it("liefert verbleibende Anfragen zurück", async () => {
+    const r = await analyzeMealCore({ analyzer: new DemoAnalyzer() }, input);
+    expect(r.remainingToday).toBe(DAILY_LIMIT - 1);
+  });
+  it("ungültige Eingabe verbraucht kein Kontingent", async () => {
+    const usage = new MemoryUsage();
+    await expect(analyzeMealCore({ analyzer: new DemoAnalyzer(), usage }, { mimeType: "image/jpeg" })).rejects.toBeTruthy();
+    expect(usage.count).toBe(0);
+  });
+  it("Versuch ohne Ergebnis zählt", async () => {
+    const usage = new MemoryUsage();
+    await expect(analyzeMealCore({ analyzer: analyzerReturning({ positions: [] }), usage }, input)).rejects.toBeTruthy();
+    expect(usage.count).toBe(1);
+  });
+  it("KI nicht erreichbar: Versuch wird zurückgegeben, Fehler unavailable", async () => {
+    const usage = new MemoryUsage();
+    const broken: MealAnalyzer = { mode: "vertex", analyze: async () => { throw new Error("ECONNRESET"); } };
+    await expect(analyzeMealCore({ analyzer: broken, usage }, input)).rejects.toMatchObject({ code: "unavailable" });
+    expect(usage.count).toBe(0);
+  });
+  it("todayInVienna: 23:30 UTC im Winter ist in Wien schon der nächste Tag", () => {
+    expect(todayInVienna(new Date("2026-12-17T23:30:00Z"))).toBe("2026-12-18");
+    expect(todayInVienna(new Date("2026-12-17T22:30:00Z"))).toBe("2026-12-17");
   });
 });

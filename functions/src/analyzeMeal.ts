@@ -5,10 +5,12 @@
  * Login-Token mitschickt. Das Foto kommt direkt im Aufruf mit und wird
  * nirgends gespeichert (NFR-01).
  */
+import { getFirestore } from "firebase-admin/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 
 import { DemoAnalyzer, MealAnalyzer } from "./meal/analyzer.js";
 import { analyzeMealCore } from "./meal/analyzeMealCore.js";
+import { FirestoreUsageCounter } from "./meal/usageLimit.js";
 
 function createAnalyzer(): MealAnalyzer {
   // AI_MODE kommt aus functions/.env (Vorlage: .env.example).
@@ -18,5 +20,6 @@ function createAnalyzer(): MealAnalyzer {
 export const analyzeMeal = onCall({ timeoutSeconds: 60, memory: "512MiB" }, async (request) => {
   // NFR-02: nur mit Anmeldung (HTTP 401 / unauthenticated)
   if (!request.auth) throw new HttpsError("unauthenticated", "Bitte anmelden.");
-  return analyzeMealCore({ analyzer: createAnalyzer() }, request.data);
+  const deps = { analyzer: createAnalyzer(), usage: new FirestoreUsageCounter(getFirestore()) };
+  return analyzeMealCore(deps, request.auth.uid, request.data);
 });
