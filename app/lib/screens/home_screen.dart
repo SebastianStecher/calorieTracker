@@ -11,6 +11,7 @@ import '../services/auth_service.dart';
 import 'entry_editor_screen.dart';
 import 'goal_screen.dart';
 import 'photo_capture_screen.dart';
+import 'settings_screen.dart';
 
 /// Tagesübersicht (US-12): Ziel, gegessene und offene kcal, Einträge von heute.
 class HomeScreen extends StatefulWidget {
@@ -111,6 +112,13 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: const Icon(Icons.flag_outlined),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(
               builder: (_) => GoalScreen(uid: widget.uid, currentGoal: goal),
+            )),
+          ),
+          IconButton(
+            tooltip: 'Einstellungen',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => SettingsScreen(uid: widget.uid, currentGoal: goal),
             )),
           ),
           IconButton(

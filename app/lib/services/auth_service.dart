@@ -23,6 +23,25 @@ class AuthService {
 
   Future<void> signOut() => _auth.signOut();
 
+  /// Meldet die angemeldete Person mit ihrem Passwort frisch an.
+  ///
+  /// Vor dem Löschen des Kontos nötig (US-22 AK1): Die Cloud Function
+  /// akzeptiert nur eine Anmeldung, die höchstens 5 Minuten zurückliegt.
+  Future<void> reauthenticate(String password) async {
+    final user = _auth.currentUser;
+    final email = user?.email;
+    if (user == null || email == null) throw AuthFailure(authErrorMessage('unknown'));
+    try {
+      await _guard(() => user.reauthenticateWithCredential(
+            EmailAuthProvider.credential(email: email, password: password),
+          ));
+    } on AuthFailure catch (e) {
+      // Hier ist die E-Mail bekannt; eine klarere Meldung verrät also nichts.
+      if (e.message == authErrorMessage('wrong-password')) throw const AuthFailure('Das Passwort ist falsch.');
+      rethrow;
+    }
+  }
+
   /// Wandelt Firebase-Fehler in [AuthFailure] mit deutscher Meldung um.
   Future<void> _guard(Future<Object?> Function() action) async {
     try {

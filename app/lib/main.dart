@@ -8,6 +8,7 @@ import 'config/app_config.dart';
 import 'firebase_bootstrap.dart';
 import 'repositories/entry_repository.dart';
 import 'repositories/profile_repository.dart';
+import 'services/account_service.dart';
 import 'services/auth_service.dart';
 import 'services/food_database_service.dart';
 import 'services/meal_analysis_service.dart';
@@ -35,6 +36,9 @@ class KalorienTrackerApp extends StatelessWidget {
         Provider(create: (_) => FoodDatabaseService()),
         Provider(
           create: (_) => MealAnalysisService(FirebaseFunctions.instanceFor(region: AppConfig.functionsRegion)),
+        ),
+        Provider(
+          create: (_) => AccountService(FirebaseFunctions.instanceFor(region: AppConfig.functionsRegion)),
         ),
       ],
       child: MaterialApp(
