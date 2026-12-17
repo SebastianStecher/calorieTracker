@@ -2,10 +2,11 @@
  * Kernlogik von analyzeMeal, unabhängig von Firebase testbar.
  * Ablauf laut architecture.md 6.2: Eingabe prüfen → KI aufrufen → Antwort prüfen.
  */
+import { logger } from "firebase-functions";
 import { HttpsError } from "firebase-functions/v2/https";
 
 import { MealAnalyzer } from "./analyzer.js";
-import { AnalyzeMealInput, AnalyzeMealResult, MAX_IMAGE_BYTES } from "./schemas.js";
+import { AnalysisResponse, AnalyzeMealInput, AnalyzeMealResult, MAX_IMAGE_BYTES } from "./schemas.js";
 
 export interface CoreDeps {
   analyzer: MealAnalyzer;
@@ -14,9 +15,16 @@ export interface CoreDeps {
 export async function analyzeMealCore(deps: CoreDeps, rawInput: unknown): Promise<AnalyzeMealResult> {
   const input = parseInput(rawInput);
   const raw = await deps.analyzer.analyze(input.imageBase64, input.mimeType, input.text);
-  const positions = (raw as { positions?: AnalyzeMealResult["positions"] }).positions ?? [];
-  if (positions.length === 0) throw noFoodDetected();
-  return { positions, mode: deps.analyzer.mode };
+
+  // FR-04: Antworten, die nicht exakt dem Schema entsprechen, werden wie
+  // "keine Lebensmittel erkannt" behandelt. Die App bekommt nie ungeprüfte Daten.
+  const parsed = AnalysisResponse.safeParse(raw);
+  if (!parsed.success) {
+    logger.warn("KI-Antwort entspricht nicht dem Schema", { issue: parsed.error.issues[0] });
+    throw noFoodDetected();
+  }
+  if (parsed.data.positions.length === 0) throw noFoodDetected();
+  return { positions: parsed.data.positions, mode: deps.analyzer.mode };
 }
 
 function parseInput(raw: unknown): AnalyzeMealInput {

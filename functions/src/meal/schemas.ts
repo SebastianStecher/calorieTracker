@@ -22,7 +22,8 @@ export type AnalyzeMealInput = z.infer<typeof AnalyzeMealInput>;
 /** Eine erkannte Position mit Nährwerten pro 100 g (FR-04). */
 export const AnalyzedPosition = z.object({
   name: z.string().min(1).max(80),
-  grams: z.number().int().min(1).max(5000),
+  // Sprachmodelle liefern ganze Zahlen oft als 150.0; runden statt verwerfen.
+  grams: z.number().min(1).max(5000).transform(Math.round),
   kcalPer100g: z.number().min(0).max(900),
   proteinPer100g: z.number().min(0).max(100),
   carbsPer100g: z.number().min(0).max(100),
@@ -30,6 +31,11 @@ export const AnalyzedPosition = z.object({
   fromUserText: z.boolean(),
 });
 export type AnalyzedPosition = z.infer<typeof AnalyzedPosition>;
+
+/** Erwartete Antwort der KI. Daraus wird auch die Formatvorgabe an Gemini erzeugt. */
+export const AnalysisResponse = z.object({
+  positions: z.array(AnalyzedPosition).max(20),
+});
 
 export interface AnalyzeMealResult {
   positions: AnalyzedPosition[];

@@ -54,3 +54,44 @@ describe("Ergebnis", () => {
     ).rejects.toMatchObject({ code: "not-found", details: { reason: "NO_FOOD_DETECTED" } });
   });
 });
+
+describe("Prüfung der KI-Antwort (FR-04)", () => {
+  const input = { imageBase64: IMAGE, mimeType: "image/jpeg" };
+  const valid = { name: "Reis", grams: 150, kcalPer100g: 130, proteinPer100g: 2.7, carbsPer100g: 28, fatPer100g: 0.3, fromUserText: true };
+  const rejects = async (raw: unknown) =>
+    expect(analyzeMealCore({ analyzer: analyzerReturning(raw) }, input)).rejects.toMatchObject({
+      code: "not-found",
+      details: { reason: "NO_FOOD_DETECTED" },
+    });
+
+  it("gültige Antwort wird durchgereicht", async () => {
+    const r = await analyzeMealCore({ analyzer: analyzerReturning({ positions: [valid] }) }, input);
+    expect(r.positions).toEqual([valid]);
+    expect(r.mode).toBe("vertex");
+  });
+  it("rundet Gramm wie 150.0 oder 149.6 statt die Antwort zu verwerfen", async () => {
+    const r = await analyzeMealCore({ analyzer: analyzerReturning({ positions: [{ ...valid, grams: 149.6 }] }) }, input);
+    expect(r.positions[0].grams).toBe(150);
+  });
+  it("kein Objekt / Text / null", async () => {
+    await rejects("Hier ist deine Mahlzeit: Reis");
+    await rejects(null);
+    await rejects([valid]);
+  });
+  it("fehlende Felder", async () => {
+    const { kcalPer100g: _omit, ...missing } = valid;
+    await rejects({ positions: [missing] });
+  });
+  it("falsche Typen", async () => {
+    await rejects({ positions: [{ ...valid, grams: "150 g" }] });
+    await rejects({ positions: [{ ...valid, fromUserText: "ja" }] });
+  });
+  it("unplausible Werte", async () => {
+    await rejects({ positions: [{ ...valid, kcalPer100g: 1200 }] });
+    await rejects({ positions: [{ ...valid, grams: 0 }] });
+    await rejects({ positions: [{ ...valid, proteinPer100g: -1 }] });
+  });
+  it("mehr als 20 Positionen", async () => {
+    await rejects({ positions: Array(21).fill(valid) });
+  });
+});
