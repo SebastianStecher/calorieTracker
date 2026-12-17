@@ -147,6 +147,8 @@ class _GramsDialogState extends State<GramsDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // US-09 AK3: kcal pro 100 g immer sichtbar, auch nach Mengenänderung.
+          Text('${widget.product.kcalPer100g.round()} kcal pro 100 g'),
           TextField(
             controller: _grams,
             autofocus: true,

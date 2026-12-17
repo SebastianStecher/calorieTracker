@@ -8,7 +8,11 @@ import '../repositories/entry_repository.dart';
 import '../widgets/form_error.dart';
 import '../widgets/macro_text.dart';
 import '../widgets/save_error.dart';
+import 'barcode_scan_screen.dart';
 import 'food_search_screen.dart';
+
+/// Womit der Prüfdialog direkt beginnt, wenn er von der Startseite geöffnet wird.
+enum EditorStart { none, search, barcode }
 
 /// Eintrag prüfen, korrigieren und speichern (US-06).
 ///
@@ -16,7 +20,13 @@ import 'food_search_screen.dart';
 /// KI-Analyse (ab Paket 4). Gespeichert wird erst beim Tippen auf
 /// "Speichern"; "Abbrechen" verwirft alles (US-06 AK4).
 class EntryEditorScreen extends StatefulWidget {
-  const EntryEditorScreen({super.key, required this.uid, required this.date, this.initialPositions = const []});
+  const EntryEditorScreen({
+    super.key,
+    required this.uid,
+    required this.date,
+    this.initialPositions = const [],
+    this.start = EditorStart.none,
+  });
 
   final String uid;
 
@@ -24,6 +34,7 @@ class EntryEditorScreen extends StatefulWidget {
   /// damit Übersicht und gespeicherter Eintrag sicher denselben Tag meinen.
   final String date;
   final List<Position> initialPositions;
+  final EditorStart start;
 
   @override
   State<EntryEditorScreen> createState() => _EntryEditorScreenState();
@@ -46,15 +57,38 @@ class _EntryEditorScreenState extends State<EntryEditorScreen> {
   int get _totalKcal => Entry.sumKcal(_positions);
   bool get _canSave => !_busy && _positions.isNotEmpty && _invalid.isEmpty;
 
-  Future<void> _addFromSearch() async {
-    final position = await Navigator.of(context)
-        .push<Position>(MaterialPageRoute(builder: (_) => const FoodSearchScreen()));
-    if (position != null) {
-      setState(() {
-        _positions.add(position);
-        _keys.add(UniqueKey());
+  @override
+  void initState() {
+    super.initState();
+    // Von der Startseite aus direkt in Suche oder Scanner springen; der
+    // Prüfdialog liegt darunter und nimmt das Ergebnis auf.
+    if (widget.start != EditorStart.none) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        final Widget first;
+        if (widget.start == EditorStart.search) {
+          first = const FoodSearchScreen();
+        } else {
+          first = const BarcodeScanScreen();
+        }
+        final added = await _addFrom(first);
+        // Abgebrochen, bevor etwas erfasst wurde: direkt zurück zur Startseite
+        // statt in einen leeren Prüfdialog (Review Paket 3, Fund 6).
+        if (!added && _positions.isEmpty && mounted) Navigator.of(context).pop();
       });
     }
+  }
+
+  /// Öffnet Suche oder Scanner und übernimmt die zurückgegebene Position.
+  /// Gibt zurück, ob eine Position hinzugefügt wurde.
+  Future<bool> _addFrom(Widget screen) async {
+    final position = await Navigator.of(context).push<Position>(MaterialPageRoute(builder: (_) => screen));
+    if (position == null || !mounted) return false;
+    setState(() {
+      _positions.add(position);
+      _keys.add(UniqueKey());
+    });
+    return true;
   }
 
   void _setGrams(int index, int grams) => setState(() => _positions[index] = _positions[index].copyWith(grams: grams));
@@ -123,10 +157,23 @@ class _EntryEditorScreenState extends State<EntryEditorScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : _addFromSearch,
-                  icon: const Icon(Icons.search),
-                  label: const Text('Lebensmittel hinzufügen'),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _busy ? null : () => _addFrom(const FoodSearchScreen()),
+                        icon: const Icon(Icons.search),
+                        label: const Text('Lebensmittel hinzufügen'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    // US-09 AK1: Scanner auch im Prüfdialog erreichbar.
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : () => _addFrom(const BarcodeScanScreen()),
+                      icon: const Icon(Icons.qr_code_scanner),
+                      label: const Text('Barcode'),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 12),
                 Text('Summe: $_totalKcal kcal', style: Theme.of(context).textTheme.titleLarge),

@@ -53,8 +53,34 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  void _openEditor() => Navigator.of(context)
-      .push(MaterialPageRoute(builder: (_) => EntryEditorScreen(uid: widget.uid, date: _today)));
+  void _openEditor(EditorStart start) => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => EntryEditorScreen(uid: widget.uid, date: _today, start: start),
+      ));
+
+  /// Auswahl, wie die Mahlzeit erfasst werden soll.
+  Future<void> _chooseCaptureMethod() async {
+    final start = await showModalBottomSheet<EditorStart>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.search),
+              title: const Text('Lebensmittel suchen'),
+              onTap: () => Navigator.of(context).pop(EditorStart.search),
+            ),
+            ListTile(
+              leading: const Icon(Icons.qr_code_scanner),
+              title: const Text('Barcode scannen'),
+              onTap: () => Navigator.of(context).pop(EditorStart.barcode),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (start != null && mounted) _openEditor(start);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -78,7 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openEditor,
+        onPressed: _chooseCaptureMethod,
         icon: const Icon(Icons.add),
         label: const Text('Mahlzeit erfassen'),
       ),
