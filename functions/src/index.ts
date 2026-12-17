@@ -3,7 +3,7 @@
  *
  * Laut Architektur (docs/architecture.md, Abschnitt 3.2) gibt es genau zwei Functions:
  *   - analyzeMeal   (US-03, US-04): KI-Analyse von Foto und Freitext
- *   - deleteAccount (US-22): folgt in Paket 5
+ *   - deleteAccount (US-22): Konto und alle Daten löschen
  */
 import { setGlobalOptions } from "firebase-functions/v2";
 import { initializeApp } from "firebase-admin/app";
@@ -15,3 +15,4 @@ setGlobalOptions({ region: "europe-west3", maxInstances: 5 });
 initializeApp();
 
 export { analyzeMeal } from "./analyzeMeal.js";
+export { deleteAccount } from "./deleteAccount.js";
