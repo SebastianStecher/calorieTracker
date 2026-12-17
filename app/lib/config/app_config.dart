@@ -54,4 +54,11 @@ class AppConfig {
 
   /// Region der Cloud Functions (NFR-01, Frankfurt).
   static const String functionsRegion = 'europe-west3';
+
+  /// Adresse der Lebensmitteldatenbank Open Food Facts (ADR-003).
+  /// Für automatisierte Tests kann eine lokale Nachbildung angegeben werden.
+  static const String foodDatabaseUrl = String.fromEnvironment(
+    'FOOD_DATABASE_URL',
+    defaultValue: 'https://world.openfoodfacts.org',
+  );
 }

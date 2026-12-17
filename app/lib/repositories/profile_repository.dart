@@ -25,7 +25,9 @@ class ProfileRepository {
   /// Ersteinrichtung (Review Paket 1, Fund 2).
   Stream<Profile?> watchProfile(String uid) {
     return _doc(uid)
-        .snapshots()
+        // includeMetadataChanges: sonst kommt die Server-Bestätigung "kein
+        // Profil" nie an, wenn der Zwischenspeicher dasselbe sagt.
+        .snapshots(includeMetadataChanges: true)
         .where((snap) => snap.exists || !snap.metadata.isFromCache)
         .map((snap) {
       final data = snap.data();

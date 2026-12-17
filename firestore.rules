@@ -19,15 +19,19 @@ service cloud.firestore {
           && data.updatedAt == request.time;
     }
 
-    // Pflichtfelder eines Eintrags; mindestens eine Position (US-06 AK5)
+    // Pflichtfelder eines Eintrags; mindestens eine Position (US-06 AK5).
+    // Einzelne Positionen werden nicht geprüft: Eine manipulierte App könnte nur
+    // die eigene Bilanz verfälschen (ai-log/04, Fund 5).
     function validEntry(data) {
-      return data.keys().hasAll(['date', 'createdAt', 'totalKcal', 'positions'])
+      return data.keys().hasOnly(['date', 'createdAt', 'totalKcal', 'positions'])
           && data.date is string
-          && data.createdAt is timestamp
+          && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && data.createdAt == request.time
           && data.totalKcal is int
           && data.totalKcal >= 0
           && data.positions is list
-          && data.positions.size() > 0;
+          && data.positions.size() > 0
+          && data.positions.size() <= 50;
     }
 
     match /users/{uid} {

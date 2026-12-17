@@ -1,6 +1,3 @@
-import 'dart:async';
-
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../domain/validators.dart';
 import '../repositories/profile_repository.dart';
 import '../widgets/form_error.dart';
+import '../widgets/save_error.dart';
 
 /// Tagesziel festlegen oder ändern (US-02).
 ///
@@ -50,11 +48,8 @@ class _GoalScreenState extends State<GoalScreen> {
           .saveDailyGoal(widget.uid, int.parse(_goal.text.trim()));
       // Beim ersten Mal wechselt die ProfileGate von selbst zur Startseite.
       if (mounted && !widget.isFirstSetup) Navigator.of(context).pop();
-    } on TimeoutException {
-      if (mounted) setState(() => _error = 'Keine Verbindung. Bitte Internetverbindung prüfen.');
-    } on FirebaseException catch (e) {
-      debugPrint('Tagesziel speichern fehlgeschlagen: ${e.code} ${e.message}');
-      if (mounted) setState(() => _error = 'Speichern fehlgeschlagen. Bitte erneut versuchen.');
+    } on Exception catch (e) {
+      if (mounted) setState(() => _error = saveErrorMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

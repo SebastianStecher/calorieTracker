@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'firebase_bootstrap.dart';
+import 'repositories/entry_repository.dart';
 import 'repositories/profile_repository.dart';
 import 'services/auth_service.dart';
+import 'services/food_database_service.dart';
 import 'widgets/auth_gate.dart';
 
 Future<void> main() async {
@@ -26,6 +28,8 @@ class KalorienTrackerApp extends StatelessWidget {
       providers: [
         Provider(create: (_) => AuthService(FirebaseAuth.instance)),
         Provider(create: (_) => ProfileRepository(FirebaseFirestore.instance)),
+        Provider(create: (_) => EntryRepository(FirebaseFirestore.instance)),
+        Provider(create: (_) => FoodDatabaseService()),
       ],
       child: MaterialApp(
         title: 'KI-Kalorientracker',

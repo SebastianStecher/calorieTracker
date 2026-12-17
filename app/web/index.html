@@ -31,6 +31,12 @@
 
   <title>kalorientracker</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    /* Firebase blendet im Emulator-Modus unten einen Hinweisbalken ein, der
+       Buttons am unteren Rand (z. B. "Speichern") verdeckt und Klicks abfängt.
+       Dass die App mit Emulatoren läuft, ist beim lokalen Start ohnehin klar. */
+    .firebase-emulator-warning { display: none !important; }
+  </style>
 </head>
 <body>
   <script src="flutter_bootstrap.js" async></script>
