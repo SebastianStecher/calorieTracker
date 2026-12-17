@@ -9,11 +9,14 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
 
-    // Tagesziel 800–6000 kcal (US-02 AK1)
+    // Tagesziel 800–6000 kcal (US-02 AK1). Nur die vorgesehenen Felder sind
+    // erlaubt, updatedAt muss der Serverzeitpunkt sein.
     function validProfile(data) {
-      return data.dailyGoalKcal is int
+      return data.keys().hasOnly(['dailyGoalKcal', 'updatedAt'])
+          && data.dailyGoalKcal is int
           && data.dailyGoalKcal >= 800
-          && data.dailyGoalKcal <= 6000;
+          && data.dailyGoalKcal <= 6000
+          && data.updatedAt == request.time;
     }
 
     // Pflichtfelder eines Eintrags; mindestens eine Position (US-06 AK5)

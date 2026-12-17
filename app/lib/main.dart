@@ -1,7 +1,12 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import 'firebase_bootstrap.dart';
-import 'screens/start_screen.dart';
+import 'repositories/profile_repository.dart';
+import 'services/auth_service.dart';
+import 'widgets/auth_gate.dart';
 
 Future<void> main() async {
   // Nötig, weil vor runApp() asynchron Firebase initialisiert wird.
@@ -15,14 +20,19 @@ class KalorienTrackerApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'KI-Kalorientracker',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorSchemeSeed: Colors.green,
-        useMaterial3: true,
+    // Services und Repositories werden hier einmal erzeugt und über Provider
+    // an alle Bildschirme weitergegeben (architecture.md, 3.4).
+    return MultiProvider(
+      providers: [
+        Provider(create: (_) => AuthService(FirebaseAuth.instance)),
+        Provider(create: (_) => ProfileRepository(FirebaseFirestore.instance)),
+      ],
+      child: MaterialApp(
+        title: 'KI-Kalorientracker',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(colorSchemeSeed: Colors.green, useMaterial3: true),
+        home: const AuthGate(),
       ),
-      home: const StartScreen(),
     );
   }
 }
