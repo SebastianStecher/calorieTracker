@@ -4,4 +4,7 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Die lokalen Firebase-Emulatoren sprechen unverschlüsseltes HTTP.
+         Nur im Debug-Build erlaubt, nicht in der Release-App. -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>

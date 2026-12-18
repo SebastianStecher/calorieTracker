@@ -1,4 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Firebase, Cloud Functions und Open Food Facts (im Release-Build nötig) -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Foto der Mahlzeit (US-03) und Barcode-Scan (US-09) -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <application
         android:label="kalorientracker"
         android:name="${applicationName}"
