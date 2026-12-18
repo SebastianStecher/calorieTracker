@@ -23,7 +23,10 @@ Future<void> initFirebase() async {
     final host = AppConfig.emulatorHost;
     await FirebaseAuth.instance.useAuthEmulator(host, AppConfig.authEmulatorPort);
     FirebaseFirestore.instance.useFirestoreEmulator(host, AppConfig.firestoreEmulatorPort);
-    FirebaseFunctions.instanceFor(region: AppConfig.functionsRegion)
-        .useFunctionsEmulator(host, AppConfig.functionsEmulatorPort);
+    appFunctions.useFunctionsEmulator(host, AppConfig.functionsEmulatorPort);
   }
 }
+
+/// Cloud Functions in der Region aus der Architektur (europe-west3).
+/// Eine Stelle für Region und Emulator, damit beides nicht auseinanderläuft.
+FirebaseFunctions get appFunctions => FirebaseFunctions.instanceFor(region: AppConfig.functionsRegion);

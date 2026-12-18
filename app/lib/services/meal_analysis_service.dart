@@ -1,8 +1,9 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
+
+import 'callable.dart';
 
 import '../models/position.dart';
 
@@ -18,12 +19,11 @@ class MealAnalysisResult {
 }
 
 /// Fehler der KI-Analyse mit Meldung laut US-03 AK3.
-class MealAnalysisException implements Exception {
+class MealAnalysisException extends UserFacingFailure {
   const MealAnalysisException(this.message);
-  final String message;
 
   @override
-  String toString() => message;
+  final String message;
 }
 
 /// Ruft die Cloud Function `analyzeMeal` auf (FR-03, architecture.md 6.2).
@@ -38,28 +38,19 @@ class MealAnalysisService {
   /// US-03 AK3: Nach 30 s wird abgebrochen.
   static const timeout = Duration(seconds: 30);
 
-  Future<MealAnalysisResult> analyze({required Uint8List image, required String mimeType, String? text}) async {
-    final callable = _functions.httpsCallable('analyzeMeal', options: HttpsCallableOptions(timeout: timeout));
-    try {
-      final response = await callable.call<dynamic>({
-        'imageBase64': base64Encode(image),
-        'mimeType': mimeType,
-        if (text != null && text.trim().isNotEmpty) 'text': text.trim(),
-      }).timeout(timeout + const Duration(seconds: 2)); // Sicherheitsnetz, falls das SDK nicht abbricht
-      return parseAnalysisResult(response.data);
-    } on MealAnalysisException {
-      rethrow;
-    } on FirebaseFunctionsException catch (e) {
-      throw MealAnalysisException(analysisErrorMessage(e.code));
-    } on TimeoutException {
-      throw MealAnalysisException(analysisErrorMessage('deadline-exceeded'));
-    } catch (e) {
-      // Alles andere (z. B. unerwartetes Antwortformat) nicht verschlucken:
-      // protokollieren und neutral melden (Review Paket 4, Fund 2).
-      debugPrint('Unerwarteter Fehler bei der Analyse: $e');
-      throw MealAnalysisException(analysisErrorMessage('internal'));
-    }
-  }
+  Future<MealAnalysisResult> analyze({required Uint8List image, required String mimeType, String? text}) =>
+      callFunction(
+        _functions,
+        'analyzeMeal',
+        {
+          'imageBase64': base64Encode(image),
+          'mimeType': mimeType,
+          if (text != null && text.trim().isNotEmpty) 'text': text.trim(),
+        },
+        timeout: timeout,
+        parse: parseAnalysisResult,
+        onError: (code) => MealAnalysisException(analysisErrorMessage(code)),
+      );
 }
 
 /// Meldungen für die Fehlerfälle aus US-03 AK3.
@@ -80,7 +71,7 @@ String analysisErrorMessage(String code) {
 
 /// Wandelt die Antwort der Cloud Function in Positionen um (Herkunft: KI).
 MealAnalysisResult parseAnalysisResult(Object? data) {
-  if (data is! Map) throw const MealAnalysisException('Analyse derzeit nicht möglich.');
+  if (data is! Map) throw MealAnalysisException('Analyse derzeit nicht möglich.');
   final positions = (data['positions'] as List? ?? const [])
       .whereType<Map>()
       .map((p) => Position(

@@ -1,19 +1,18 @@
-import 'dart:async';
-
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
 
+import 'callable.dart';
+
 /// Fehler beim Löschen des Kontos, mit Meldung für die Oberfläche.
-class AccountDeletionException implements Exception {
+class AccountDeletionException extends UserFacingFailure {
   const AccountDeletionException(this.message, {required this.code});
+
+  @override
   final String message;
   final String code;
 
   /// Fehler am Server oder im Netz: ein zweiter Versuch kann klappen.
   bool get retryable => code != 'failed-precondition' && code != 'unauthenticated';
-
-  @override
-  String toString() => message;
 }
 
 /// Ruft die Cloud Function `deleteAccount` auf (US-22, architecture.md 6.3).
@@ -48,19 +47,14 @@ class AccountService {
 
   void resetAfterSignOut() => deleting.value = false;
 
-  Future<void> _call() async {
-    final callable = _functions.httpsCallable('deleteAccount', options: HttpsCallableOptions(timeout: timeout));
-    try {
-      await callable.call<dynamic>(<String, dynamic>{}).timeout(timeout + const Duration(seconds: 2));
-    } on FirebaseFunctionsException catch (e) {
-      throw AccountDeletionException(deletionErrorMessage(e.code), code: e.code);
-    } on TimeoutException {
-      throw AccountDeletionException(deletionErrorMessage('deadline-exceeded'), code: 'deadline-exceeded');
-    } catch (e) {
-      debugPrint('Unerwarteter Fehler beim Löschen des Kontos: $e');
-      throw AccountDeletionException(deletionErrorMessage('internal'), code: 'internal');
-    }
-  }
+  Future<void> _call() => callFunction(
+        _functions,
+        'deleteAccount',
+        <String, dynamic>{},
+        timeout: timeout,
+        parse: (_) {},
+        onError: (code) => AccountDeletionException(deletionErrorMessage(code), code: code),
+      );
 }
 
 String deletionErrorMessage(String code) {

@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../models/entry.dart';
 import '../models/position.dart';
 import '../repositories/entry_repository.dart';
 import '../widgets/form_error.dart';
-import '../widgets/macro_text.dart';
+import '../widgets/position_tile.dart';
 import '../widgets/save_error.dart';
 import 'barcode_scan_screen.dart';
 import 'food_search_screen.dart';
@@ -49,21 +48,16 @@ class EntryEditorScreen extends StatefulWidget {
 }
 
 class _EntryEditorScreenState extends State<EntryEditorScreen> {
-  late final List<Position> _positions = [...widget.initialPositions];
-  // Stabiler Schlüssel je Zeile. Die Position selbst wird bei jeder
-  // Mengenänderung neu erzeugt; hinge der Schlüssel an ihr, verlöre das
-  // Eingabefeld beim Tippen den Fokus.
-  late final List<Key> _keys = [for (final _ in widget.initialPositions) UniqueKey()];
-  // Zeilen, deren Mengenfeld gerade ungültig ist (leer, 0, > 5000).
-  final Set<Key> _invalid = {};
+  late final List<_Row> _rows = [for (final p in widget.initialPositions) _Row(p)];
   // Feste ID für diesen Eintrag: ein zweiter Speicherversuch überschreibt
   // denselben Eintrag statt einen doppelten anzulegen (Review Paket 2, Fund 1).
   late final String _entryId = context.read<EntryRepository>().newEntryId(widget.uid);
   bool _busy = false;
   String? _error;
 
+  List<Position> get _positions => [for (final row in _rows) row.position];
   int get _totalKcal => Entry.sumKcal(_positions);
-  bool get _canSave => !_busy && _positions.isNotEmpty && _invalid.isEmpty;
+  bool get _canSave => !_busy && _rows.isNotEmpty && _rows.every((row) => row.valid);
 
   @override
   void initState() {
@@ -82,7 +76,7 @@ class _EntryEditorScreenState extends State<EntryEditorScreen> {
         final added = await _addFrom(first);
         // Abgebrochen, bevor etwas erfasst wurde: direkt zurück zur Startseite
         // statt in einen leeren Prüfdialog (Review Paket 3, Fund 6).
-        if (!added && _positions.isEmpty && mounted) Navigator.of(context).pop();
+        if (!added && _rows.isEmpty && mounted) Navigator.of(context).pop();
       });
     }
   }
@@ -92,32 +86,29 @@ class _EntryEditorScreenState extends State<EntryEditorScreen> {
   Future<bool> _addFrom(Widget screen) async {
     final position = await Navigator.of(context).push<Position>(MaterialPageRoute(builder: (_) => screen));
     if (position == null || !mounted) return false;
-    setState(() {
-      _positions.add(position);
-      _keys.add(UniqueKey());
-    });
+    setState(() => _rows.add(_Row(position)));
     return true;
   }
 
   /// US-06 AK2: KI-Position durch ein Datenbank-Lebensmittel ersetzen.
   /// Die Menge der KI-Position ist im Mengendialog vorausgefüllt.
-  Future<void> _replaceWithDatabaseFood(int index) async {
-    final old = _positions[index];
-    final position = await Navigator.of(context)
-        .push<Position>(MaterialPageRoute(builder: (_) => FoodSearchScreen(initialGrams: old.grams)));
-    if (position == null || !mounted) return;
+  Future<void> _replaceWithDatabaseFood(_Row row) async {
+    final old = row.position;
+    final position = await Navigator.of(
+      context,
+    ).push<Position>(MaterialPageRoute(builder: (_) => FoodSearchScreen(initialGrams: old.grams)));
+    final index = _rows.indexOf(row);
+    if (position == null || !mounted || index < 0) return;
     setState(() {
-      _invalid.remove(_keys[index]);
       // Menge unverändert übernommen -> sie stammt weiter aus dem Nutzertext
       // (US-04 AK4; Review Paket 4, Fund 5).
-      _positions[index] = old.fromUserText && position.grams == old.grams
+      final replacement = old.fromUserText && position.grams == old.grams
           ? position.copyWith(fromUserText: true)
           : position;
-      _keys[index] = UniqueKey(); // neue Zeile, damit das Mengenfeld den neuen Wert zeigt
+      // Neue Zeile mit neuem Schlüssel, damit das Mengenfeld den neuen Wert zeigt.
+      _rows[index] = _Row(replacement);
     });
   }
-
-  void _setGrams(int index, int grams) => setState(() => _positions[index] = _positions[index].copyWith(grams: grams));
 
   Future<void> _save() async {
     if (!_canSave) return; // US-06 AK5: kein leerer Eintrag, keine ungültige Menge
@@ -137,7 +128,7 @@ class _EntryEditorScreenState extends State<EntryEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final hasAi = _positions.any((p) => p.source == PositionSource.ai);
+    final hasAi = _rows.any((row) => row.position.source == PositionSource.ai);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Mahlzeit prüfen'),
@@ -155,33 +146,34 @@ class _EntryEditorScreenState extends State<EntryEditorScreen> {
               color: Theme.of(context).colorScheme.tertiaryContainer,
               padding: const EdgeInsets.all(12),
               // US-03 AK2 / NFR-06: KI-Werte sind als Schätzung gekennzeichnet.
-              child: Text([
-                widget.isDemo
-                    ? 'Demo-Modus: Beispielwerte ohne echte KI. Bitte Mengen prüfen und korrigieren.'
-                    : 'KI-Schätzung – bitte Mengen prüfen und bei Bedarf korrigieren.',
-                if (widget.remainingToday != null) 'Heute noch ${widget.remainingToday} Analysen möglich.',
-              ].join(' ')),
+              child: Text(
+                [
+                  widget.isDemo
+                      ? 'Demo-Modus: Beispielwerte ohne echte KI. Bitte Mengen prüfen und korrigieren.'
+                      : 'KI-Schätzung – bitte Mengen prüfen und bei Bedarf korrigieren.',
+                  if (widget.remainingToday != null) 'Heute noch ${widget.remainingToday} Analysen möglich.',
+                ].join(' '),
+              ),
             ),
           Expanded(
-            child: _positions.isEmpty
+            child: _rows.isEmpty
                 ? const Center(child: Text('Noch keine Lebensmittel. Füge eines über die Suche hinzu.'))
                 : ListView.separated(
-                    itemCount: _positions.length,
+                    itemCount: _rows.length,
                     separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (context, i) => _PositionTile(
-                      key: _keys[i],
-                      position: _positions[i],
-                      onGramsChanged: (g) => _setGrams(i, g),
-                      onReplace: _positions[i].source == PositionSource.ai ? () => _replaceWithDatabaseFood(i) : null,
-                      onValidityChanged: (valid) => setState(() {
-                        valid ? _invalid.remove(_keys[i]) : _invalid.add(_keys[i]);
-                      }),
-                      onDelete: () => setState(() {
-                        _invalid.remove(_keys[i]);
-                        _positions.removeAt(i);
-                        _keys.removeAt(i);
-                      }),
-                    ),
+                    itemBuilder: (context, i) {
+                      final row = _rows[i];
+                      return PositionTile(
+                        key: row.key,
+                        position: row.position,
+                        onGramsChanged: (g) => setState(() => row.position = row.position.copyWith(grams: g)),
+                        onReplace: row.position.source == PositionSource.ai
+                            ? () => _replaceWithDatabaseFood(row)
+                            : null,
+                        onValidityChanged: (valid) => setState(() => row.valid = valid),
+                        onDelete: () => setState(() => _rows.remove(row)),
+                      );
+                    },
                   ),
           ),
           Padding(
@@ -211,10 +203,7 @@ class _EntryEditorScreenState extends State<EntryEditorScreen> {
                 Text('Summe: $_totalKcal kcal', style: Theme.of(context).textTheme.titleLarge),
                 FormError(_error),
                 const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: _canSave ? _save : null,
-                  child: const Text('Speichern'),
-                ),
+                FilledButton(onPressed: _canSave ? _save : null, child: const Text('Speichern')),
               ],
             ),
           ),
@@ -224,95 +213,20 @@ class _EntryEditorScreenState extends State<EntryEditorScreen> {
   }
 }
 
-/// Eine Zeile im Prüfdialog: Name, Menge (änderbar), kcal, Löschen.
-class _PositionTile extends StatefulWidget {
-  const _PositionTile({
-    super.key,
-    required this.position,
-    required this.onGramsChanged,
-    required this.onValidityChanged,
-    required this.onDelete,
-    this.onReplace,
-  });
+/// Eine Zeile im Prüfdialog.
+///
+/// Vorher waren Positionen, Schlüssel und ungültige Zeilen drei getrennte
+/// Listen, die bei jeder Änderung gemeinsam gepflegt werden mussten
+/// (Refactoring mit AI, siehe docs/ai-usage.md).
+class _Row {
+  _Row(this.position);
 
-  final Position position;
-  final ValueChanged<int> onGramsChanged;
-  final ValueChanged<bool> onValidityChanged;
-  final VoidCallback onDelete;
+  /// Stabil, solange die Zeile besteht. Die Position wird bei jeder
+  /// Mengenänderung neu erzeugt; hinge der Schlüssel an ihr, verlöre das
+  /// Mengenfeld beim Tippen den Fokus.
+  final Key key = UniqueKey();
+  Position position;
 
-  /// Nur bei KI-Positionen gesetzt (US-06 AK2).
-  final VoidCallback? onReplace;
-
-  @override
-  State<_PositionTile> createState() => _PositionTileState();
-}
-
-class _PositionTileState extends State<_PositionTile> {
-  late final TextEditingController _grams = TextEditingController(text: '${widget.position.grams}');
-  bool _valid = true;
-
-  @override
-  void dispose() {
-    _grams.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = widget.position;
-    final tags = [
-      if (p.source == PositionSource.ai) 'KI-Schätzung',
-      if (p.fromUserText) 'vom Nutzer angegeben', // US-04 AK4
-    ];
-    return ListTile(
-      title: Text(p.name),
-      subtitle: Text([
-        '${p.kcal.round()} kcal · ${macroText(p.protein, p.carbs, p.fat)}', // US-06 AK3
-        ...tags,
-      ].join('\n')),
-      isThreeLine: tags.isNotEmpty,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: 80,
-            child: TextField(
-              controller: _grams,
-              decoration: InputDecoration(
-                labelText: 'Menge',
-                hintText: p.name,
-                isDense: true,
-                suffixText: 'g',
-                errorText: _valid ? null : '1–5000',
-              ),
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              // FR-06: sofort neu berechnen. Ungültige Werte werden markiert und
-              // sperren das Speichern (Review Paket 2, Fund 3).
-              onChanged: (text) {
-                final g = int.tryParse(text);
-                final valid = g != null && g > 0 && g <= 5000;
-                if (valid != _valid) {
-                  setState(() => _valid = valid);
-                  widget.onValidityChanged(valid);
-                }
-                if (valid) widget.onGramsChanged(g);
-              },
-            ),
-          ),
-          if (widget.onReplace != null)
-            IconButton(
-              tooltip: '${p.name} durch Datenbank-Lebensmittel ersetzen',
-              icon: const Icon(Icons.swap_horiz),
-              onPressed: widget.onReplace,
-            ),
-          IconButton(
-            tooltip: '${p.name} entfernen',
-            icon: const Icon(Icons.delete_outline),
-            onPressed: widget.onDelete,
-          ),
-        ],
-      ),
-    );
-  }
+  /// false, solange das Mengenfeld ungültig ist (leer, 0, > 5000).
+  bool valid = true;
 }

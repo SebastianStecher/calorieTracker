@@ -1,10 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import 'config/app_config.dart';
 import 'firebase_bootstrap.dart';
 import 'repositories/entry_repository.dart';
 import 'repositories/profile_repository.dart';
@@ -35,10 +33,10 @@ class KalorienTrackerApp extends StatelessWidget {
         Provider(create: (_) => EntryRepository(FirebaseFirestore.instance)),
         Provider(create: (_) => FoodDatabaseService()),
         Provider(
-          create: (_) => MealAnalysisService(FirebaseFunctions.instanceFor(region: AppConfig.functionsRegion)),
+          create: (_) => MealAnalysisService(appFunctions),
         ),
         Provider(
-          create: (_) => AccountService(FirebaseFunctions.instanceFor(region: AppConfig.functionsRegion)),
+          create: (_) => AccountService(appFunctions),
         ),
       ],
       child: MaterialApp(
