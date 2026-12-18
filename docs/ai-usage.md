@@ -1,6 +1,6 @@
 # AI-Einsatz und Reflexion
 
-Dieses Dokument fasst den AI-Einsatz beider Phasen zusammen: [Phase 1 – Anforderungen](#einsatz-0-analyse-der-projektidee) und [Phase 2 – Architektur](#phase-2-architektur-und-design).
+Dieses Dokument fasst den AI-Einsatz aller Phasen zusammen: [Phase 1 – Anforderungen](#einsatz-0-analyse-der-projektidee), [Phase 2 – Architektur](#phase-2-architektur-und-design) und [Phase 3 – Implementierung](#phase-3-implementierung).
 
 AI wurde in Phase 1 an vier Stellen eingesetzt. Zwei davon sind die vorgeschriebenen, unterschiedlichen Anwendungen im Requirements Engineering (Generierung und Prüfung). Prompts und unveränderte Ausgaben liegen im Ordner [ai-log](ai-log/), damit nachvollziehbar ist, was von der AI stammt und was vom Team.
 
@@ -128,4 +128,84 @@ Aus Phase 1 hatten wir gelernt, dass eine AI ohne Kontext „typische" Lösungen
 **Aktualität.** Preise und Nutzungsbedingungen von Cloud- und KI-Diensten ändern sich laufend (2026 z. B. zwei Preiserhöhungen bei Hetzner, häufige Wechsel der Gemini-Modelle). Ohne Websuche hätte die AI veraltete Angaben aus ihrem Trainingsstand geliefert. Wir haben deshalb alle Preise mit Quelle und Datum versehen und Schätzungen gekennzeichnet.
 
 **Grenzen.** Wie in Phase 1 liefen Vorschlag und Prüfung mit demselben Modell. Bei der Prüfung hat die AI auch Fehler in ihren eigenen Texten gefunden (z. B. Fund 7, ein Widerspruch zwischen Text und Tabelle). Grundsätzliche Denkfehler würde ein zweites, unabhängiges Modell aber eher entdecken.
+
+---
+
+## Phase 3: Implementierung
+
+In Phase 3 hat eine AI den Prototyp in einer Agent-Sitzung implementiert. Sie hatte Zugriff auf das Repository, eine Linux-Umgebung mit Flutter, Node.js und den Firebase-Emulatoren und durfte auf `main` pushen. Das Team hat Reihenfolge und Regeln festgelegt, offene Fragen entschieden und die Ergebnisse geprüft. Die vier AI-Anwendungsfälle:
+
+| Log | Anwendungsfall | Modell | Ergebnis |
+|---|---|---|---|
+| [05](ai-log/05-implementierung-codegenerierung.md) | **Codegenerierung** in 6 Arbeitspaketen, `analyzeMeal` in 5 Iterationen | Claude Opus 5.5 (Agent-Sitzung) | App und 2 Cloud Functions; 29 + 42 Unit-Tests, 5 E2E-Skripte mit 87 Prüfungen |
+| [06](ai-log/06-code-reviews-und-refactoring.md) | **Code-Review** nach jedem Paket durch eine unabhängige AI-Sitzung | Claude Opus 5.5 (Subagent) | 56 Funde: 48 übernommen, 2 teilweise, 6 nicht übernommen |
+| [06](ai-log/06-code-reviews-und-refactoring.md#refactoring) | **Refactoring** | Claude Opus 5.5 (Subagent schlägt vor, Agent setzt um) | 3 Vorschläge + 1 kleiner: 2 + 1 umgesetzt, jeweils mit Änderung; 1 verworfen |
+| [07](ai-log/07-fehleranalysen.md) | **Fehleranalyse und -behebung** | Claude Opus 5.5 (Agent-Sitzung) | 6 dokumentierte Fälle, davon 4 Fehler im zuvor von der AI geschriebenen Code |
+
+### Wie wir vorgegangen sind
+
+Aus Phase 1 und 2 wussten wir: Die AI liefert schnell viel, aber nicht automatisch das Richtige. Wir haben deshalb weniger auf gute Prompts für einzelne Code-Stücke gesetzt. Wichtiger waren **Regeln für den Ablauf**:
+
+1. **Kleine Pakete** mit klaren Stories, ein Commit pro getestetem Schritt. Die Git-Historie zeigt so, was wann dazukam.
+2. **Die AI testet selbst, und zwar gegen die Akzeptanzkriterien.** Jedes Paket hat ein E2E-Skript, dessen Prüfungen nach den Stories benannt sind (z. B. „Anmeldung mit alten Zugangsdaten schlägt fehl (US-22 AK3)“).
+3. **Regression nach jedem Paket:** Alle früheren E2E-Skripte laufen erneut.
+4. **Vier-Augen-Prinzip mit zwei AI-Sitzungen:** Der Reviewer sieht nur Code und Anforderungen, nicht die Überlegungen der implementierenden Sitzung. Jeder Fund wird einzeln bewertet und protokolliert.
+5. **Abweichungen von der Architektur** werden nicht still gemacht, sondern in [implementation.md](implementation.md#4-abweichungen-von-der-architektur) begründet.
+
+### Beispiel: AI-Code, der korrigiert werden musste
+
+Das deutlichste Beispiel ist der **Offline-Fall beim Speichern** (Review Paket 2, Fund 1). Der erste AI-Entwurf speicherte einen Eintrag so (in der Git-Historie nicht enthalten, weil das Review in Paket 2 vor dem Commit lief):
+
+```dart
+// AI-Entwurf (vereinfacht)
+await _entries(uid).add(entry.toMap()).timeout(const Duration(seconds: 10));
+// Timeout -> Meldung "Speichern fehlgeschlagen"
+```
+
+Das sieht korrekt aus und hat jeden normalen Test bestanden. Das Firestore-SDK speichert ohne Internet aber lokal zwischen und sendet **später trotzdem**. Die Person sieht „fehlgeschlagen“, tippt erneut auf Speichern, und nach dem Wiederverbinden stehen zwei Einträge in der Bilanz. Der Endstand:
+
+```dart
+// Endstand (entry_repository.dart, vereinfacht)
+// 1. Verbindung prüfen: ein kurzer Lesezugriff direkt beim Server
+await _db.doc('users/$uid').get(const GetOptions(source: Source.server)).timeout(...);
+// 2. feste Dokument-ID je Prüfdialog, set() statt add():
+//    ein zweiter Versuch überschreibt denselben Eintrag
+await _entries(uid).doc(entryId).set(entry.toMap()).timeout(timeout);
+```
+
+Dazu kam eine eigene Meldung „Keine Verbindung. Bitte Internetverbindung prüfen.“ (NFR-08). Beim Testen ohne Netz zeigte sich außerdem, dass Firestore in diesem Fall sofort mit `unavailable` abbricht statt nach dem Timeout. Die erste Fehlerzuordnung der AI war also ebenfalls unvollständig. Weitere Beispiele, darunter eine Regression, die eine AI-Korrektur selbst verursacht hat, stehen in [07](ai-log/07-fehleranalysen.md).
+
+### Unterschiede zwischen AI-Vorschlag und finalem Code
+
+| Bereich | AI-Vorschlag | Finaler Code | Warum |
+|---|---|---|---|
+| Speichern ohne Internet | `add()` mit Timeout | Verbindungsprüfung, feste ID, `set()` | doppelte Einträge (siehe oben) |
+| Profil-Stream | Snapshots aus dem Cache herausfiltern | zusätzlich `includeMetadataChanges: true` | sonst endloser Ladekreis nach erneutem Login ([07](ai-log/07-fehleranalysen.md), Fall 1) |
+| Zeilen im Prüfdialog | `ObjectKey(position)` | stabiler `UniqueKey` pro Zeile, seit dem Refactoring in `_Row` | Feld verlor beim Tippen den Fokus |
+| `analyzeMeal` | 25 s Zeitlimit, jeder Fehler → zurückbuchen, nur Limit pro Person | 20 s, Fehlerarten unterscheiden, Gesamtlimit | Review-Funde ([05](ai-log/05-implementierung-codegenerierung.md#iterative-entwicklung-von-analyzemeal)) |
+| `fromUserText` | Angabe des Modells übernehmen | nur mit Grammzahl im Text | Modell kann sich irren; FR-05 soll nicht am Modell hängen |
+| Barcode und Bildauswahl | `final`-Variable im `try` nach `await` | eigene Methode mit `return` im `try` | im Web-Release-Build falsches Ergebnis ([07](ai-log/07-fehleranalysen.md), Fall 3) |
+| Konto löschen | Daten → Konto; App 60 s, Function 120 s | Daten → Konto → Daten; App 75 s, Function 60 s | Review Paket 5 |
+| Refactoring `callFunction` | Typprüfung auf jede Fehlerklasse | gemeinsame Basisklasse `UserFacingFailure` | Helfer muss die Services nicht kennen |
+| Refactoring Prüfdialog | Zeilen per Index löschen | Zeilen über das Objekt löschen | kein veralteter Index aus Closures |
+
+### Reflexion Phase 3
+
+**Wo AI am meisten geholfen hat.** Beim Tempo und bei der Breite. Die AI hat in kurzer Zeit nicht nur App und Functions geschrieben, sondern auch die Testumgebung: eine nachgebaute Lebensmitteldatenbank, eine simulierte Kamera für den Barcode-Test und Skripte, die die App im Browser bedienen. Allein hätten wir für die Testumgebung vermutlich länger gebraucht als für die App.
+
+**Die Reviews waren wieder der wertvollste Teil.** Wie in Phase 1 und 2 hat die *prüfende* AI mehr Qualität gebracht als die *erzeugende*. 48 von 56 Funden waren berechtigt. Der schwerste (doppelte Einträge offline) war ein Fehler, den weder die implementierende AI noch wir beim Lesen gesehen hätten, weil er nur durch das Zusammenspiel mit dem Firestore-SDK entsteht.
+
+**Tests müssen gegen die Anforderungen laufen, nicht gegen den Code.** Die AI-Unit-Tests haben den Code bestätigt, den dieselbe AI geschrieben hatte. Fehler wie der endlose Ladekreis, das verlorene Eingabefeld oder die falsche Button-Beschriftung fanden erst die E2E-Tests, die die App wie eine Person bedienen und nach Akzeptanzkriterien prüfen. Ein Unit-Test der AI war sogar selbst falsch ([07](ai-log/07-fehleranalysen.md), Fall 6).
+
+**AI-Korrekturen erzeugen neue Fehler.** Eine richtige Korrektur aus dem Review (Cache-Filter) hat an anderer Stelle einen Fehler verursacht. Ohne Regressionstests wäre das erst bei der Vorführung aufgefallen.
+
+**Was wir nicht übernommen haben.** Sechs Review-Vorschläge und ein Refactoring-Vorschlag waren technisch richtig, passten aber nicht zum Projekt. Sie waren zu aufwendig für den Nutzen, hätten den MVP erweitert oder ließen sich ohne Gerät nicht testen. Das zu entscheiden konnte die AI nicht allein. Bei mehreren Funden hat sie die Entscheidung ausdrücklich offen gelassen.
+
+**Grenzen unseres Vorgehens.**
+- Implementierung und Review liefen mit demselben Modell, nur in getrennten Sitzungen. Gleiche blinde Flecken sind möglich.
+- Die echte KI (Gemini) ist noch nicht angebunden getestet, weil das Firebase-Projekt fehlt. Der Demo-Modus zeigt den Ablauf, aber nicht die Erkennungsqualität.
+- Getestet wurde fast nur im Browser, nicht auf einem Android-Gerät.
+- Die Ursache des Compiler-Problems ist nicht bewiesen, nur umgangen.
+
+**Fazit.** Mit AI ist ein vollständiger, getesteter Prototyp in kurzer Zeit entstanden. Die AI hat dabei regelmäßig Code geschrieben, der plausibel aussah und trotzdem falsch war. Gefunden haben wir diese Fehler durch Ablaufregeln: kleine Schritte, Tests gegen die Akzeptanzkriterien, Regression, unabhängige Reviews mit einzeln begründeten Entscheidungen. Ohne diese Regeln wäre der Prototyp genauso schnell fertig gewesen, aber mit den oben beschriebenen Fehlern.
 

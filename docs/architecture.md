@@ -420,31 +420,35 @@ Warum serverseitig? Die Nutzungszähler darf die App nicht schreiben oder lösch
 
 **Verhalten ohne Internet (NFR-08):** Das Firestore-SDK speichert auf dem Gerät zwischen und würde Schreibvorgänge ohne Verbindung später nachsenden. Damit keine Offline-Erfassung „durch die Hintertür" entsteht, prüft die App vor jeder Erfassung die Verbindung und zeigt sonst den Hinweis aus NFR-08. Der lokale Zwischenspeicher bleibt aktiv, weil er die Tagesübersicht beim Start schneller anzeigt.
 
-**Security Rules (Kern, vereinfacht):**
+**Security Rules (Kern, vereinfacht; vollständig in [`firestore.rules`](../firestore.rules)):**
 
 ```
 match /users/{uid} {
-  allow read:  if request.auth.uid == uid;
-  allow write: if request.auth.uid == uid
-               && validGoal(request.resource.data);            // 800–6000 (US-02)
+  allow read:           if isOwner(uid);
+  allow create, update: if isOwner(uid)
+                        && data.keys().hasOnly(['dailyGoalKcal', 'updatedAt'])
+                        && dailyGoalKcal is int && 800 <= dailyGoalKcal <= 6000   // US-02
+                        && updatedAt == request.time;
+  // löschen nur über die Cloud Function deleteAccount (US-22)
   match /entries/{entryId} {
-    allow read:   if request.auth.uid == uid;
-    allow create: if request.auth.uid == uid
-                  && request.resource.data.keys().hasAll(['date', 'createdAt', 'totalKcal', 'positions'])
-                  && request.resource.data.date is string
-                  && request.resource.data.totalKcal is int
-                  && request.resource.data.totalKcal >= 0
-                  && request.resource.data.positions is list
-                  && request.resource.data.positions.size() > 0;  // kein leerer Eintrag (US-06 AK5)
+    allow read:   if isOwner(uid);
+    allow create: if isOwner(uid)
+                  && data.keys().hasOnly(['date', 'createdAt', 'totalKcal', 'positions'])
+                  && date matches 'JJJJ-MM-TT' && createdAt == request.time
+                  && totalKcal is int && totalKcal >= 0
+                  && 1 <= positions.size() <= 50;                  // kein leerer Eintrag (US-06 AK5)
     // update/delete: nicht im MVP (US-21 ist Should)
-    // Einzelne Positionen werden nicht in den Rules geprüft (siehe ai-log/04, Fund 5):
+    // Einzelne Positionen werden nicht geprüft (ai-log/04, Fund 5):
     // eine manipulierte App kann nur die eigene Bilanz verfälschen.
   }
   match /aiUsage/{day} {
-    allow read: if request.auth.uid == uid;  // schreiben nur die Cloud Function
+    allow read: if isOwner(uid);  // schreiben nur die Cloud Function
   }
 }
+// aiUsageGlobal/{day}: keine Regel = kein Zugriff aus der App (nur Cloud Function)
 ```
+
+*Stand Phase 3:* gegenüber Phase 2 strenger (nur erlaubte Felder, Serverzeit, Datumsformat, Obergrenze für Positionen) und um den Gesamtzähler `aiUsageGlobal` ergänzt, siehe [implementation.md, Abschnitt 4](implementation.md#4-abweichungen-von-der-architektur).
 
 ### 6.5 Open Food Facts (externe REST-API, direkt aus der App)
 

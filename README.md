@@ -107,6 +107,34 @@ cd app
 flutter run -d chrome --web-port 5500
 ```
 
+**Nach einem `git pull`:** Wenn sich etwas in `functions/` geändert hat, dort `npm install` und `npm run build` ausführen und die Emulatoren neu starten. Wenn sich `app/pubspec.yaml` geändert hat, in `app/` `flutter pub get` ausführen.
+
+**Auf einem Android-Emulator** statt in Chrome: Der Android-Emulator erreicht den eigenen Rechner unter `10.0.2.2`:
+
+```bash
+flutter run -d emulator-5554 --dart-define=EMULATOR_HOST=10.0.2.2
+```
+
+### Ausprobieren (Kernanwendungsfall)
+
+1. **Registrieren** (beliebige E-Mail, Passwort mit mindestens 8 Zeichen) und ein **Tagesziel** eingeben, z. B. 2000.
+2. **Mahlzeit erfassen → Foto analysieren:** ein beliebiges Foto aus der Galerie wählen und als Zusatzangabe z. B. `150 g Reis gewogen, 1 EL Olivenöl` eingeben → **Analysieren**.
+3. Im **Prüfdialog** Mengen ändern, Positionen löschen oder über ⇄ durch ein Lebensmittel aus der Datenbank ersetzen → **Speichern**.
+4. Die **Tagesbilanz** zeigt gegessene und offene kcal.
+5. Weitere Wege: **Lebensmittel suchen** (Open Food Facts, z. B. „haferflocken“) und **Barcode scannen** (Kamera oder Barcode eintippen, z. B. `3017620422003`).
+6. **Einstellungen** (Zahnrad) → **Konto löschen** mit Passwort-Bestätigung.
+
+Lokal läuft die KI im **Demo-Modus**: Das Foto wird nicht wirklich erkannt, Grammangaben aus dem Text werden aber ausgewertet. Die App weist im Prüfdialog darauf hin. Details: [docs/implementation.md, 3.2](docs/implementation.md#32-demo-modus-der-ki).
+
+### Tests
+
+```bash
+cd functions && npm test     # Unit-Tests der Cloud Functions (vitest)
+cd app && flutter test       # Unit-Tests der App
+```
+
+Die systematischen Tests folgen in Phase 4.
+
 ### Konfiguration
 
 Im Code stehen keine Zugangsdaten. Alle Werte werden beim Start über `--dart-define` übergeben; ohne Angabe gelten die Standardwerte für den lokalen Betrieb.
@@ -117,20 +145,37 @@ Im Code stehen keine Zugangsdaten. Alle Werte werden beim Start über `--dart-de
 | `EMULATOR_HOST` | `localhost` | Rechner, auf dem die Emulatoren laufen |
 | `FIREBASE_PROJECT_ID` | `demo-kalorientracker` | Firebase-Projekt |
 | `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_MESSAGING_SENDER_ID` | Demo-Werte | nur für ein echtes Firebase-Projekt nötig |
+| `FOOD_DATABASE_URL` | `https://world.openfoodfacts.org` | Adresse der Lebensmitteldatenbank (für Tests austauschbar) |
 
-Die Cloud Functions lesen ihre Konfiguration aus `functions/.env` (Vorlage: [`functions/.env.example`](functions/.env.example)). Diese Datei wird nicht committet.
+Die Cloud Functions lesen ihre Konfiguration aus `functions/.env` (Vorlage: [`functions/.env.example`](functions/.env.example)). Diese Datei wird nicht committet. Ohne `.env` läuft im Emulator der Demo-Modus.
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `AI_MODE` | `demo` (im Emulator) | `demo` = Beispielwerte, `vertex` = Gemini über Vertex AI (nur mit echtem Projekt) |
+| `AI_LOCATION` | `europe-west3` | Region der KI-Verarbeitung (NFR-01) |
+| `AI_MODEL` | `gemini-2.5-flash` | Gemini-Modell |
 
 ### Projektstruktur
 
 ```
-app/              Flutter-App (Android und Web)
-  lib/config/     Konfiguration (--dart-define)
-  lib/screens/    Bildschirme
-functions/        Cloud Functions (TypeScript)
-firestore.rules   Zugriffsregeln der Datenbank
-firebase.json     Firebase- und Emulator-Konfiguration
-docs/             Dokumentation aller Phasen
+app/                  Flutter-App (Android und Web)
+  lib/config/         Konfiguration (--dart-define)
+  lib/domain/         reine Logik (Validierung, Tag, Bildprüfung)
+  lib/models/         Datenmodelle
+  lib/repositories/   Firestore-Zugriffe
+  lib/services/       Auth, Open Food Facts, Cloud Functions
+  lib/screens/        Bildschirme
+  lib/widgets/        AuthGate und kleine Bausteine
+  test/               Unit-Tests
+functions/            Cloud Functions (TypeScript): analyzeMeal, deleteAccount
+  src/meal/           KI-Analyse: Prüfung, Prompt, Tageslimit, Vertex AI
+  src/account/        Konto löschen
+firestore.rules       Zugriffsregeln der Datenbank
+firebase.json         Firebase- und Emulator-Konfiguration
+docs/                 Dokumentation aller Phasen
 ```
+
+Aufbau, Vorgehen und Abweichungen von der Architektur: [docs/implementation.md](docs/implementation.md).
 
 ## Dokumentation
 
@@ -141,6 +186,7 @@ docs/             Dokumentation aller Phasen
 | [docs/architecture.md](docs/architecture.md) | Architekturvarianten, gewählte Architektur (C4-Diagramme), Technologien, Datenmodell, API-Design, kritische Prüfung |
 | [docs/hosting.md](docs/hosting.md) | Vergleich von vier Hosting-Lösungen mit Kosten und Empfehlung |
 | [docs/adr/](docs/adr/) | Architecture Decision Records (Plattform, KI-Anbindung, Lebensmitteldatenbank) |
+| [docs/implementation.md](docs/implementation.md) | Prototyp: Umfang, Code-Aufbau, Vorgehen in Paketen, iterative Entwicklung von `analyzeMeal`, Abweichungen von der Architektur |
 | [docs/diagrams/](docs/diagrams/) | Architektur- und Ablaufdiagramme als Mermaid-Quellen und SVG |
-| [docs/ai-usage.md](docs/ai-usage.md) | Einsatz von KI in Requirements Engineering (Phase 1) und Architektur (Phase 2), Prompts, Ergebnisse, kritische Bewertung |
+| [docs/ai-usage.md](docs/ai-usage.md) | Einsatz von KI in Requirements Engineering (Phase 1), Architektur (Phase 2) und Implementierung (Phase 3), Prompts, Ergebnisse, kritische Bewertung |
 | [docs/ai-log/](docs/ai-log/) | Vollständige Prompts und unveränderte AI-Ausgaben mit Bewertung durch das Team |
