@@ -135,85 +135,85 @@ class _EntryEditorScreenState extends State<EntryEditorScreen> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-      appBar: AppBar(
-        title: const Text('Mahlzeit prüfen'),
-        leading: IconButton(
-          tooltip: 'Abbrechen',
-          icon: const Icon(Icons.close),
-          onPressed: _busy ? null : () => Navigator.of(context).pop(),
+        appBar: AppBar(
+          title: const Text('Mahlzeit prüfen'),
+          leading: IconButton(
+            tooltip: 'Abbrechen',
+            icon: const Icon(Icons.close),
+            onPressed: _busy ? null : () => Navigator.of(context).pop(),
+          ),
         ),
-      ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (hasAi)
-            Container(
-              color: Theme.of(context).colorScheme.tertiaryContainer,
-              padding: const EdgeInsets.all(12),
-              // US-03 AK2 / NFR-06: KI-Werte sind als Schätzung gekennzeichnet.
-              child: Text(
-                [
-                  widget.isDemo
-                      ? 'Demo-Modus: Beispielwerte ohne echte KI. Bitte Mengen prüfen und korrigieren.'
-                      : 'KI-Schätzung – bitte Mengen prüfen und bei Bedarf korrigieren.',
-                  if (widget.remainingToday != null) 'Heute noch ${widget.remainingToday} Analysen möglich.',
-                ].join(' '),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (hasAi)
+              Container(
+                color: Theme.of(context).colorScheme.tertiaryContainer,
+                padding: const EdgeInsets.all(12),
+                // US-03 AK2 / NFR-06: KI-Werte sind als Schätzung gekennzeichnet.
+                child: Text(
+                  [
+                    widget.isDemo
+                        ? 'Demo-Modus: Beispielwerte ohne echte KI. Bitte Mengen prüfen und korrigieren.'
+                        : 'KI-Schätzung – bitte Mengen prüfen und bei Bedarf korrigieren.',
+                    if (widget.remainingToday != null) 'Heute noch ${widget.remainingToday} Analysen möglich.',
+                  ].join(' '),
+                ),
+              ),
+            Expanded(
+              child: _rows.isEmpty
+                  ? const Center(child: Text('Noch keine Lebensmittel. Füge eines über die Suche hinzu.'))
+                  : ListView.separated(
+                      itemCount: _rows.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, i) {
+                        final row = _rows[i];
+                        return PositionTile(
+                          key: row.key,
+                          position: row.position,
+                          onGramsChanged: (g) => setState(() => row.position = row.position.copyWith(grams: g)),
+                          onReplace: row.position.source == PositionSource.ai
+                              ? () => _replaceWithDatabaseFood(row)
+                              : null,
+                          onValidityChanged: (valid) => setState(() => row.valid = valid),
+                          onDelete: () => setState(() => _rows.remove(row)),
+                        );
+                      },
+                    ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _busy ? null : () => _addFrom(const FoodSearchScreen()),
+                          icon: const Icon(Icons.search),
+                          label: const Text('Lebensmittel hinzufügen'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      // US-09 AK1: Scanner auch im Prüfdialog erreichbar.
+                      OutlinedButton.icon(
+                        onPressed: _busy ? null : () => _addFrom(const BarcodeScanScreen()),
+                        icon: const Icon(Icons.qr_code_scanner),
+                        label: const Text('Barcode'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text('Summe: $_totalKcal kcal', style: Theme.of(context).textTheme.titleLarge),
+                  FormError(_error),
+                  const SizedBox(height: 12),
+                  FilledButton(onPressed: _canSave ? _save : null, child: const Text('Speichern')),
+                ],
               ),
             ),
-          Expanded(
-            child: _rows.isEmpty
-                ? const Center(child: Text('Noch keine Lebensmittel. Füge eines über die Suche hinzu.'))
-                : ListView.separated(
-                    itemCount: _rows.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (context, i) {
-                      final row = _rows[i];
-                      return PositionTile(
-                        key: row.key,
-                        position: row.position,
-                        onGramsChanged: (g) => setState(() => row.position = row.position.copyWith(grams: g)),
-                        onReplace: row.position.source == PositionSource.ai
-                            ? () => _replaceWithDatabaseFood(row)
-                            : null,
-                        onValidityChanged: (valid) => setState(() => row.valid = valid),
-                        onDelete: () => setState(() => _rows.remove(row)),
-                      );
-                    },
-                  ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _busy ? null : () => _addFrom(const FoodSearchScreen()),
-                        icon: const Icon(Icons.search),
-                        label: const Text('Lebensmittel hinzufügen'),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    // US-09 AK1: Scanner auch im Prüfdialog erreichbar.
-                    OutlinedButton.icon(
-                      onPressed: _busy ? null : () => _addFrom(const BarcodeScanScreen()),
-                      icon: const Icon(Icons.qr_code_scanner),
-                      label: const Text('Barcode'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text('Summe: $_totalKcal kcal', style: Theme.of(context).textTheme.titleLarge),
-                FormError(_error),
-                const SizedBox(height: 12),
-                FilledButton(onPressed: _canSave ? _save : null, child: const Text('Speichern')),
-              ],
-            ),
-          ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }

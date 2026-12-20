@@ -6,9 +6,9 @@ Dieses Dokument beschreibt, wie der Prototyp geprüft wird und mit welchem Ergeb
 
 | | Ergebnis |
 |---|---|
-| Automatisierte Tests | **ERG_GESAMT** Tests, alle bestanden: 43 Unit-Tests Functions, ERG_APP Unit- und Widget-Tests App, 24 Integrationstests gegen die Firebase-Emulatoren |
+| Automatisierte Tests | **114** Tests, alle bestanden: 43 Unit-Tests Functions, 47 Unit- und Widget-Tests App, 24 Integrationstests gegen die Firebase-Emulatoren |
 | Vollständiger MVP-Anwendungsfall | automatisiert über alle Backend-Komponenten (IT-3) und manuell in der App (Systemtest, Abschnitt 3.5) |
-| Testabdeckung (Zeilen) | Functions 62 % nur durch Unit-Tests; die restlichen Dateien decken die Integrationstests ab (Abschnitt 6.2). App ERG_APP_COV % |
+| Testabdeckung (Zeilen) | Functions 62 % nur durch Unit-Tests; die restlichen Dateien decken die Integrationstests ab. App 48 % der von Tests geladenen Dateien, geschätzt 25–30 % der ganzen App (Abschnitt 6.2) |
 | Mutationstest | 15 von 15 absichtlich eingebauten Fehlern werden von den Tests erkannt; vorher 13 von 14 |
 | Gefundene Fehler | 7 Fehler im Code (B-1 bis B-7) und 1 Mangel in einem Test (B-8), alle behoben und mit Test abgesichert |
 | AI-Code-Review | 14 Funde: 5 behoben, 2 teilweise, 4 als offene Punkte, 3 begründet nicht übernommen |
@@ -57,7 +57,7 @@ Dieses Dokument beschreibt, wie der Prototyp geprüft wird und mit welchem Ergeb
 | Firebase Emulator Suite (firebase-tools) | 16.0 | Auth-, Firestore- und Functions-Emulator für die Integrationstests |
 | @firebase/rules-unit-testing | 6.0 | Tests der Security Rules |
 | firebase (JS SDK) | 13.5 | Integrationstests rufen Firestore und Functions so auf wie die App |
-| flutter_test | Flutter 3.38 | Unit- und Widget-Tests der App |
+| flutter_test, `flutter analyze` | Flutter 3.50 (Dart 3.14) | Unit- und Widget-Tests der App, statische Analyse |
 | eigenes Skript `functions/test/mutation-check.mjs` | – | Mutationstest (Abschnitt 6.3) |
 
 Für den Mutationstest haben wir zuerst das verbreitete Werkzeug Stryker probiert. Es meldete mit vitest 5 unplausible Ergebnisse (0 % erkannte Mutanten für `analyzeMealCore.ts`, obwohl ein von Hand eingebauter Fehler dort sofort zwei Tests rot machte). Deshalb haben wir einen kleinen, nachvollziehbaren Mutationstest selbst geschrieben.
@@ -75,7 +75,7 @@ Liegen neben dem Code in `functions/src/**/*.test.ts`. Die 42 Tests aus Phase 3 
 - **`VertexAnalyzer`:** Zeitlimit, ungültiges JSON
 - **`deleteAccountCore`:** Reihenfolge, Wiederholbarkeit, 5-Minuten-Grenze
 
-### 3.2 Unit- und Widget-Tests App (ERG_APP)
+### 3.2 Unit- und Widget-Tests App (47)
 
 Liegen in `app/test/`. Neu in Phase 4:
 
@@ -86,7 +86,7 @@ Liegen in `app/test/`. Neu in Phase 4:
 | `food_database_service_test.dart` | +5 | Überlastung von Open Food Facts (B-2): 503 → zweiter Versuch, zweimal 503 → verständliche Meldung, 502/504 auch beim Barcode, 429 und 500 ohne Wiederholung |
 | `nutrition_test.dart` | +3 | Plausibilität der Makros aus Open Food Facts (B-6) inkl. Grenzwerte 0, 100 und Summe 105 g |
 
-Aus Phase 3 kommen 27 Tests zu Berechnung (FR-06), Tagesbilanz, Validierung, Bildprüfung, Fehlermeldungen und der Auswertung von Open Food Facts.
+Aus Phase 3 kommen 29 Tests zu Berechnung (FR-06), Tagesbilanz, Validierung, Bildprüfung, Fehlermeldungen und der Auswertung von Open Food Facts.
 
 ### 3.3 Integrationstests (24)
 
@@ -203,7 +203,7 @@ Hinweise:
 | Testart | Anzahl | Ergebnis | Laufzeit |
 |---|---|---|---|
 | Unit Functions | 43 | 43 bestanden | ca. 2 s |
-| Unit/Widget App | ERG_APP | ERG_APP bestanden | ERG_APP_ZEIT |
+| Unit/Widget App | 47 | 47 bestanden | ca. 12 s |
 | Integration | 24 | 24 bestanden | ca. 14 s (plus Start der Emulatoren) |
 | Mutationstest | 15 Mutanten | 15 erkannt | ca. 5 min |
 
@@ -223,7 +223,25 @@ Hinweise:
 | `analyzeMeal.ts`, `deleteAccount.ts`, `index.ts` | 0 % | 0 % | Firebase-Anbindung → **IT-1, IT-3** |
 | **gesamt** | **62 %** | **49 %** | |
 
-**App (`flutter test --coverage`):** ERG_APP_COV_TABELLE
+**App (`flutter test --coverage`):**
+
+| Bereich | Zeilen | Anmerkung |
+|---|---|---|
+| `domain/` (Berechnung, Validierung, Bildprüfung) | 89 % | |
+| `widgets/` (u. a. `position_tile.dart` 100 %, `disclaimer.dart` 100 %) | 89 % | |
+| `models/` (`position.dart` 97 %, `food_product.dart` 77 %) | 75 % | |
+| `services/` (`food_database_service.dart` 83 %, `meal_analysis_service.dart` 74 %) | 50 % | `auth_service.dart` und `callable.dart` rufen direkt Firebase auf |
+| `screens/` (`goal_screen.dart` 93 %, `entry_editor_screen.dart` 74 %) | 34 % | Suche und Barcode-Scanner nur geladen, nicht geöffnet |
+| `repositories/` | 0 % | reine Firestore-Aufrufe; im Widget-Test durch eine Attrappe ersetzt, ihre Wirkung prüfen IT-2 und IT-3 |
+| **gesamt (von Tests geladene Dateien)** | **48 %** (327 von 677 Zeilen) | |
+
+Flutter zählt nur Dateien, die mindestens ein Test lädt. 12 Dateien kommen in der Zahl gar nicht vor:
+- Startseite, Foto-Aufnahme, Login, Registrierung, Konto löschen, Einstellungen, `AuthGate`
+- Start- und Hilfsdateien wie `main.dart` und `firebase_bootstrap.dart`
+
+Bezogen auf die ganze App liegt die Zeilenabdeckung deshalb grob bei **25–30 %** (Schätzung über die Zeilenzahl dieser Dateien). Diese Bildschirme hängen direkt an Firebase Auth, Firestore-Streams oder Kamera und Bildauswahl. Geprüft wurden sie im manuellen Systemtest; ihre Backend-Seite decken IT-1 bis IT-3 ab.
+
+**Statische Analyse (`flutter analyze`):** 0 Fehler und 0 Warnungen. Es gibt 17 Hinweise, alle von derselben Art: Seit Flutter 3.47 ist der Import `package:flutter/material.dart` als veraltet markiert (Nachfolger `material_ui`). Das betrifft den ganzen bestehenden Code und ist kein Fehler; die Umstellung haben wir bewusst nicht kurz vor der Abgabe gemacht.
 
 ### 6.3 Mutationstest: prüfen die Tests wirklich etwas?
 
