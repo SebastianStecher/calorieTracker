@@ -12,12 +12,21 @@ import '../models/food_product.dart';
 /// Kein API-Schlüssel nötig. Suchanfragen sind auf 10 pro Minute begrenzt,
 /// deshalb sucht die App nur auf Knopfdruck, nicht bei jedem Tastendruck.
 class FoodDatabaseService {
-  FoodDatabaseService({http.Client? client, String? baseUrl})
+  FoodDatabaseService({http.Client? client, String? baseUrl, Duration retryDelay = const Duration(seconds: 1)})
       : _client = client ?? http.Client(),
-        _baseUrl = baseUrl ?? AppConfig.foodDatabaseUrl;
+        _baseUrl = baseUrl ?? AppConfig.foodDatabaseUrl,
+        _retryDelay = retryDelay;
 
   final http.Client _client;
   final String _baseUrl;
+
+  /// Wartezeit vor dem einzigen automatischen zweiten Versuch (Fehler B-2).
+  final Duration _retryDelay;
+
+  /// Antworten, die bei Open Food Facts auf eine kurze Überlastung hindeuten.
+  /// Im Systemtest lieferte die Suche sporadisch 503; der zweite Versuch
+  /// klappte (Fehler B-2, docs/testing.md).
+  static const _overloaded = {502, 503, 504};
 
   static const _timeout = Duration(seconds: 15);
   static const _fields = 'code,product_name,product_name_de,brands,nutriments';
@@ -59,17 +68,19 @@ class FoodDatabaseService {
   }
 
   Future<Map<String, dynamic>> _get(Uri uri, {bool notFoundIsEmpty = false}) async {
-    final http.Response response;
-    try {
-      response = await _client.get(uri, headers: _headers).timeout(_timeout);
-    } on TimeoutException {
-      throw const FoodDatabaseException('Die Lebensmitteldatenbank antwortet nicht. Bitte später erneut versuchen.');
-    } on http.ClientException {
-      throw const FoodDatabaseException('Keine Verbindung zur Lebensmitteldatenbank.');
+    var response = await _send(uri);
+    if (_overloaded.contains(response.statusCode)) {
+      // Einmal automatisch wiederholen; 429 (Rate-Limit) bewusst nicht, das
+      // würde das Limit nur weiter belasten.
+      await Future<void>.delayed(_retryDelay);
+      response = await _send(uri);
     }
     if (response.statusCode == 404 && notFoundIsEmpty) return const {};
     if (response.statusCode == 429) {
       throw const FoodDatabaseException('Zu viele Suchanfragen. Bitte eine Minute warten.');
+    }
+    if (_overloaded.contains(response.statusCode)) {
+      throw const FoodDatabaseException('Die Lebensmitteldatenbank ist gerade überlastet. Bitte gleich erneut versuchen.');
     }
     if (response.statusCode != 200) {
       throw FoodDatabaseException('Die Lebensmitteldatenbank meldet einen Fehler (${response.statusCode}).');
@@ -83,6 +94,16 @@ class FoodDatabaseService {
     }
     if (decoded is! Map) throw unexpected;
     return Map<String, dynamic>.from(decoded);
+  }
+
+  Future<http.Response> _send(Uri uri) async {
+    try {
+      return await _client.get(uri, headers: _headers).timeout(_timeout);
+    } on TimeoutException {
+      throw const FoodDatabaseException('Die Lebensmitteldatenbank antwortet nicht. Bitte später erneut versuchen.');
+    } on http.ClientException {
+      throw const FoodDatabaseException('Keine Verbindung zur Lebensmitteldatenbank.');
+    }
   }
 }
 

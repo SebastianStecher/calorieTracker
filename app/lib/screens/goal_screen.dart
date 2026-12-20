@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../domain/validators.dart';
 import '../repositories/profile_repository.dart';
+import '../widgets/disclaimer.dart';
 import '../widgets/form_error.dart';
 import '../widgets/save_error.dart';
 
@@ -95,6 +96,8 @@ class _GoalScreenState extends State<GoalScreen> {
                     onPressed: _busy ? null : _save,
                     child: const Text('Speichern'),
                   ),
+                  // NFR-06: Hinweis bei der Ersteinrichtung, also bevor die App genutzt wird.
+                  if (widget.isFirstSetup) ...[const SizedBox(height: 24), const DisclaimerNote()],
                 ],
               ),
             ),

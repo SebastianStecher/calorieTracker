@@ -57,18 +57,32 @@ class FoodProduct {
     // Solche Werte sind Datenfehler in Open Food Facts, z. B. kJ statt kcal.
     if (kcal == null || kcal < 0 || kcal > maxKcalPer100g) return null;
 
+    final protein = number('proteins_100g') ?? 0;
+    final carbs = number('carbohydrates_100g') ?? 0;
+    final fat = number('fat_100g') ?? 0;
+    // Gleiche Plausibilitätsprüfung wie in der Cloud Function für KI-Werte
+    // (schemas.ts): je 0–100 g und zusammen höchstens 105 g pro 100 g.
+    // Sonst landen Datenfehler wie mg statt g im Tagebuch (Fehler B-6).
+    bool plausible(double v) => v >= 0 && v <= 100;
+    if (!plausible(protein) || !plausible(carbs) || !plausible(fat) || protein + carbs + fat > maxMacrosPer100g) {
+      return null;
+    }
+
     return FoodProduct(
       code: (json['code'] ?? '').toString(),
       name: name,
       brand: _firstNonEmpty([json['brands']?.toString().split(',').first]),
       kcalPer100g: kcal,
-      proteinPer100g: number('proteins_100g') ?? 0,
-      carbsPer100g: number('carbohydrates_100g') ?? 0,
-      fatPer100g: number('fat_100g') ?? 0,
+      proteinPer100g: protein,
+      carbsPer100g: carbs,
+      fatPer100g: fat,
     );
   }
 
   static const double maxKcalPer100g = 900;
+
+  /// 100 g Lebensmittel enthalten höchstens 100 g Makros (+5 g Rundungstoleranz).
+  static const double maxMacrosPer100g = 105;
 
   static double? _kjToKcal(double? kj) => kj == null ? null : kj / 4.184;
 

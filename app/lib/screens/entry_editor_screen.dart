@@ -129,13 +129,18 @@ class _EntryEditorScreenState extends State<EntryEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final hasAi = _rows.any((row) => row.position.source == PositionSource.ai);
-    return Scaffold(
+    // Während gespeichert wird, ist Abbrechen gesperrt (auch die Zurück-Taste):
+    // sonst schlösse sich der Dialog, der Eintrag würde aber trotzdem
+    // gespeichert – entgegen US-06 AK4 (Fehler B-7, docs/testing.md).
+    return PopScope(
+      canPop: !_busy,
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('Mahlzeit prüfen'),
         leading: IconButton(
           tooltip: 'Abbrechen',
           icon: const Icon(Icons.close),
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: _busy ? null : () => Navigator.of(context).pop(),
         ),
       ),
       body: Column(
@@ -208,6 +213,7 @@ class _EntryEditorScreenState extends State<EntryEditorScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

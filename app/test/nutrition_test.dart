@@ -76,5 +76,25 @@ void main() {
       expect(FoodProduct.fromOpenFoodFacts({'product_name': 'X', 'nutriments': {}}), isNull);
       expect(FoodProduct.fromOpenFoodFacts({'nutriments': {'energy-kcal_100g': 100}}), isNull);
     });
+    group('Makros (Fehler B-6)', () {
+      FoodProduct? withMacros(Object protein, Object carbs, Object fat) => FoodProduct.fromOpenFoodFacts({
+            'product_name': 'X',
+            'nutriments': {'energy-kcal_100g': 300, 'proteins_100g': protein, 'carbohydrates_100g': carbs, 'fat_100g': fat},
+          });
+      test('Grenzwerte 0 und 100 g sowie Summe 105 g werden angenommen', () {
+        expect(withMacros(0, 0, 0), isNotNull);
+        expect(withMacros(100, 0, 0), isNotNull);
+        expect(withMacros(35, 35, 35), isNotNull);
+      });
+      test('negativ, über 100 g oder Summe über 105 g wird verworfen', () {
+        expect(withMacros(-1, 0, 0), isNull);
+        expect(withMacros(250, 0, 0), isNull); // mg statt g
+        expect(withMacros(0, 100.5, 0), isNull);
+        expect(withMacros(40, 40, 26), isNull);
+      });
+      test('Kommazahl als Text wird gelesen ("12,5")', () {
+        expect(withMacros('12,5', 0, 0)?.proteinPer100g, 12.5);
+      });
+    });
   });
 }

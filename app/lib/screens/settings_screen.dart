@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../services/auth_service.dart';
+import '../widgets/disclaimer.dart';
 import 'delete_account_screen.dart';
 import 'goal_screen.dart';
 
@@ -47,6 +48,9 @@ class SettingsScreen extends StatelessWidget {
               builder: (_) => const DeleteAccountScreen(),
             )),
           ),
+          const Divider(),
+          // NFR-06
+          const Padding(padding: EdgeInsets.all(16), child: DisclaimerNote()),
         ],
       ),
     );
