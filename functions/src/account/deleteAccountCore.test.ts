@@ -47,10 +47,14 @@ describe("deleteAccountCore", () => {
   });
 
   it("akzeptiert genau 5 Minuten, lehnt älter ab (US-22 AK1)", async () => {
+    // Grenzwert als feste Zahl aus der Anforderung (5 min = 300 s), nicht aus
+    // der Konstante im Code: Sonst würde der Test einen falschen Wert im Code
+    // einfach mitwandern lassen (Mutationstest M6, docs/testing.md 6.3).
+    expect(MAX_AUTH_AGE_SECONDS).toBe(300);
     const { store } = fakeStore();
-    await deleteAccountCore(store, { uid: "u1", authTime: NOW - MAX_AUTH_AGE_SECONDS }, NOW);
+    await deleteAccountCore(store, { uid: "u1", authTime: NOW - 300 }, NOW);
     const old = fakeStore();
-    expect(await errorCode(deleteAccountCore(old.store, { uid: "u1", authTime: NOW - MAX_AUTH_AGE_SECONDS - 1 }, NOW)))
+    expect(await errorCode(deleteAccountCore(old.store, { uid: "u1", authTime: NOW - 301 }, NOW)))
       .toBe("failed-precondition");
     expect(old.calls).toEqual([]);
   });

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { DemoAnalyzer, MealAnalyzer } from "./analyzer.js";
 import { analyzeMealCore as core, CoreDeps } from "./analyzeMealCore.js";
 import { dailyLimitReached, DAILY_LIMIT, todayInVienna, UsageCounter } from "./usageLimit.js";
+import { MAX_IMAGE_BYTES } from "./schemas.js";
 
 /** Zähler im Speicher statt in Firestore, für schnelle Tests. */
 class MemoryUsage implements UsageCounter {
@@ -39,6 +40,15 @@ describe("analyzeMealCore – Eingabeprüfung", () => {
     await expect(analyzeMealCore(deps, { imageBase64: big, mimeType: "image/jpeg" })).rejects.toMatchObject({
       code: "invalid-argument",
     });
+  });
+  it("Grenzwert: Bild mit genau 2 MB wird angenommen, 1 Byte mehr abgelehnt (Fehler B-3)", async () => {
+    // Gleiche Grenze wie in der App (image_check.dart): bytes.length > 2 MB ist zu groß.
+    const jpeg = (size: number) =>
+      Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(size - 4)]).toString("base64");
+    await expect(analyzeMealCore(deps, { imageBase64: jpeg(MAX_IMAGE_BYTES), mimeType: "image/jpeg" })).resolves.toBeTruthy();
+    await expect(
+      analyzeMealCore(deps, { imageBase64: jpeg(MAX_IMAGE_BYTES + 1), mimeType: "image/jpeg" }),
+    ).rejects.toMatchObject({ code: "invalid-argument" });
   });
   it("lehnt unbekannte Bildformate ab", async () => {
     await expect(analyzeMealCore(deps, { imageBase64: IMAGE, mimeType: "image/gif" })).rejects.toMatchObject({

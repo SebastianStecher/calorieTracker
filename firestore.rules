@@ -42,7 +42,14 @@ service cloud.firestore {
       match /entries/{entryId} {
         allow read: if isOwner(uid);
         allow create: if isOwner(uid) && validEntry(request.resource.data);
-        // update/delete nicht im MVP (US-21 ist Should)
+        // Wiederholtes Speichern desselben Eintrags (die App vergibt die ID
+        // vorab, z. B. zweiter Versuch nach Zeitüberschreitung). Nur der
+        // Zeitstempel darf sich ändern; inhaltliche Änderungen bleiben
+        // verboten (Fehler B-1, docs/testing.md).
+        allow update: if isOwner(uid)
+                      && validEntry(request.resource.data)
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['createdAt']);
+        // Bearbeiten und Löschen nicht im MVP (US-21 ist Should)
       }
 
       // Zähler für das KI-Tageslimit (NFR-03): nur lesen, schreiben nur die Cloud Function

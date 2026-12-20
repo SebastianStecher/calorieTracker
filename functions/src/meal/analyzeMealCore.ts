@@ -85,8 +85,10 @@ function parseInput(raw: unknown): AnalyzeMealInput {
   if (!parsed.success) {
     throw new HttpsError("invalid-argument", "Ungültige Anfrage: " + parsed.error.issues[0].message);
   }
-  // Base64 → Bytes: 4 Zeichen kodieren 3 Bytes.
-  const size = Math.floor((parsed.data.imageBase64.length * 3) / 4);
+  // Tatsächliche Byte-Zahl nach dem Dekodieren. Die frühere Schätzung
+  // "Länge × 3/4" zählte die Füllzeichen "=" mit und lehnte ein Bild mit
+  // genau 2 MB ab, das die App erlaubt (Fehler B-3, docs/testing.md).
+  const size = Buffer.byteLength(parsed.data.imageBase64, "base64");
   if (size > MAX_IMAGE_BYTES) {
     throw new HttpsError("invalid-argument", "Bild zu groß (max. 2 MB, bitte auf 1024 px verkleinern).");
   }

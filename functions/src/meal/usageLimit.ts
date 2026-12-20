@@ -80,7 +80,9 @@ export class FirestoreUsageCounter implements UsageCounter {
       const expireAt = this.expireAt();
       tx.set(ref, { count: count + 1, expireAt }, { merge: true });
       tx.set(globalRef, { count: total + 1, expireAt }, { merge: true });
-      return DAILY_LIMIT - count - 1;
+      // Die App zeigt "Heute noch X Analysen möglich". Ist das Gesamtlimit
+      // näher als das eigene, gilt das kleinere (Fehler B-4, docs/testing.md).
+      return Math.min(DAILY_LIMIT - count - 1, GLOBAL_DAILY_LIMIT - total - 1);
     });
     return { date, remaining };
   }
