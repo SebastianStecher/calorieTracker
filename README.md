@@ -1,7 +1,7 @@
 # KI-Kalorientracker (Arbeitstitel)
 
 Projekt im Rahmen der LV *Principles of AI-based Software Engineering*, FH Technikum Wien.
-Team: 3 Personen · Plattform: Mobile App (Flutter) · Stand: Phase 3 – Implementierung
+Team: 3 Personen · Plattform: Mobile App (Flutter) · Stand: Phase 4 – Testen und Qualitätssicherung
 
 ## Projektidee
 
@@ -66,7 +66,7 @@ Die App läuft lokal mit der **Firebase Emulator Suite**: Login, Datenbank und C
 | Flutter SDK (inkl. Dart) | 3.38 oder neuer (wegen image_picker) | `flutter --version` |
 | Google Chrome | aktuell | – |
 | Node.js | 22 | `node -v` |
-| Java (für die Emulatoren) | 21 oder neuer | `java -version` |
+| Java (für die Emulatoren) | 25 oder neuer (verlangt von firebase-tools ab Version 16) | `java -version` |
 | Firebase CLI | aktuell | `firebase --version` |
 | VS Code mit Erweiterung „Flutter" | – | – |
 
@@ -97,6 +97,8 @@ cd ..
 ```bash
 firebase emulators:start
 ```
+
+**Windows:** Meldet der Start `functions: Failed to load function definition ... Timeout after 10000`, braucht das erste Laden der Functions länger als die 10 s, die der Emulator wartet. Dann vorher die Wartezeit erhöhen (einmalig dauerhaft mit `setx FUNCTIONS_DISCOVERY_TIMEOUT 60`, danach neues Terminal öffnen) oder nur für das aktuelle PowerShell-Fenster mit `$env:FUNCTIONS_DISCOVERY_TIMEOUT = 60`. In Windows PowerShell 5 funktioniert `&&` nicht; die Befehle dort einzeln ausführen.
 
 Die Emulator-Oberfläche ist danach unter http://localhost:4000 erreichbar. Dort sieht man angelegte Konten (Authentication) und gespeicherte Daten (Firestore).
 
@@ -129,11 +131,18 @@ Lokal läuft die KI im **Demo-Modus**: Das Foto wird nicht wirklich erkannt, Gra
 ### Tests
 
 ```bash
-cd functions && npm test     # Unit-Tests der Cloud Functions (vitest)
-cd app && flutter test       # Unit-Tests der App
+cd functions
+npm test                     # Unit-Tests der Cloud Functions (vitest)
+npm run test:coverage        # dasselbe mit Testabdeckung (Bericht in functions/coverage/)
+npm run test:integration     # Integrationstests: startet die Emulatoren, testet, beendet sie
+node test/mutation-check.mjs # Mutationstest: prüft, ob die Tests eingebaute Fehler finden (ca. 5 min)
+
+cd app
+flutter test                 # Unit- und Widget-Tests der App
+flutter test --coverage      # mit Testabdeckung (app/coverage/lcov.info)
 ```
 
-Die systematischen Tests folgen in Phase 4.
+Für `npm run test:integration` dürfen keine Emulatoren laufen (Ports belegt). Teststrategie, Ergebnisse und Qualitätsmetriken: [docs/testing.md](docs/testing.md).
 
 ### Konfiguration
 
@@ -187,6 +196,7 @@ Aufbau, Vorgehen und Abweichungen von der Architektur: [docs/implementation.md](
 | [docs/hosting.md](docs/hosting.md) | Vergleich von vier Hosting-Lösungen mit Kosten und Empfehlung |
 | [docs/adr/](docs/adr/) | Architecture Decision Records (Plattform, KI-Anbindung, Lebensmitteldatenbank) |
 | [docs/implementation.md](docs/implementation.md) | Prototyp: Umfang, Code-Aufbau, Vorgehen in Paketen, iterative Entwicklung von `analyzeMeal`, Abweichungen von der Architektur |
+| [docs/testing.md](docs/testing.md) | Teststrategie, Unit-, Widget- und Integrationstests, Ergebnisse, Testabdeckung und Mutationstest, gefundene Fehler, AI-Code-Review |
 | [docs/diagrams/](docs/diagrams/) | Architektur- und Ablaufdiagramme als Mermaid-Quellen und SVG |
-| [docs/ai-usage.md](docs/ai-usage.md) | Einsatz von KI in Requirements Engineering (Phase 1), Architektur (Phase 2) und Implementierung (Phase 3), Prompts, Ergebnisse, kritische Bewertung |
+| [docs/ai-usage.md](docs/ai-usage.md) | Einsatz von KI in Requirements Engineering (Phase 1), Architektur (Phase 2), Implementierung (Phase 3) und Test (Phase 4), Prompts, Ergebnisse, kritische Bewertung |
 | [docs/ai-log/](docs/ai-log/) | Vollständige Prompts und unveränderte AI-Ausgaben mit Bewertung durch das Team |

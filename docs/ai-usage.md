@@ -1,6 +1,6 @@
 # AI-Einsatz und Reflexion
 
-Dieses Dokument fasst den AI-Einsatz aller Phasen zusammen: [Phase 1 – Anforderungen](#einsatz-0-analyse-der-projektidee), [Phase 2 – Architektur](#phase-2-architektur-und-design) und [Phase 3 – Implementierung](#phase-3-implementierung).
+Dieses Dokument fasst den AI-Einsatz aller Phasen zusammen: [Phase 1 – Anforderungen](#einsatz-0-analyse-der-projektidee), [Phase 2 – Architektur](#phase-2-architektur-und-design) [Phase 3 – Implementierung](#phase-3-implementierung) und [Phase 4 – Testen](#phase-4-testen-und-qualitätssicherung).
 
 AI wurde in Phase 1 an vier Stellen eingesetzt. Zwei davon sind die vorgeschriebenen, unterschiedlichen Anwendungen im Requirements Engineering (Generierung und Prüfung). Prompts und unveränderte Ausgaben liegen im Ordner [ai-log](ai-log/), damit nachvollziehbar ist, was von der AI stammt und was vom Team.
 
@@ -208,4 +208,54 @@ Dazu kam eine eigene Meldung „Keine Verbindung. Bitte Internetverbindung prüf
 - Die Ursache des Compiler-Problems ist nicht bewiesen, nur umgangen.
 
 **Fazit.** Mit AI ist ein vollständiger, getesteter Prototyp in kurzer Zeit entstanden. Die AI hat dabei regelmäßig Code geschrieben, der plausibel aussah und trotzdem falsch war. Gefunden haben wir diese Fehler durch Ablaufregeln: kleine Schritte, Tests gegen die Akzeptanzkriterien, Regression, unabhängige Reviews mit einzeln begründeten Entscheidungen. Ohne diese Regeln wäre der Prototyp genauso schnell fertig gewesen, aber mit den oben beschriebenen Fehlern.
+
+---
+
+## Phase 4: Testen und Qualitätssicherung
+
+In Phase 4 hat eine AI in einer Agent-Sitzung mit Zugriff auf Repository und Firebase-Emulatoren Tests geschrieben, Fehler analysiert und behoben. Zwei Prüfschritte liefen bewusst in **eigenen, unabhängigen AI-Sitzungen**. Ergebnisse, Metriken und Fehler stehen in [testing.md](testing.md).
+
+| Log | Anwendungsfall | Modell | Ergebnis |
+|---|---|---|---|
+| [08](ai-log/08-testfallgenerierung.md) | **Testfälle aus den Anforderungen generieren** (Black-Box: nur Anforderungsdokumente, kein Code) | Claude Opus 5.5 (Subagent) | 60 Testfälle und 13 Unklarheiten; Großteil in Integrations- und Widget-Tests übernommen; 7 fehlerhafte oder unbrauchbare Ergebnisse |
+| [09](ai-log/09-code-review-phase4.md) | **Systematischer Code-Review** in fünf Kategorien | Claude Opus 5.5 (Subagent) | 14 Funde: 5 behoben, 2 teilweise, 4 offene Punkte, 3 begründet nicht übernommen |
+| – | **Testcode, Fehleranalyse und Behebung** | Claude Opus 5.5 (Agent-Sitzung) | 24 Integrationstests, 18 neue App-Tests, 1 neuer und 1 korrigierter Unit-Test; 7 Fehler und 1 Testmangel behoben |
+
+### Wie wir vorgegangen sind
+
+Die Aufgabenstellung warnt davor, dass AI-generierte Tests „dieselben falschen Annahmen wie der AI-generierte Code“ reproduzieren. Code und Unit-Tests aus Phase 3 stammen großteils von derselben AI. Wir haben deshalb drei Gegenmittel eingesetzt:
+
+1. **Testfälle ohne Codekenntnis.** Die testfallgenerierende AI durfte nur die Anforderungen lesen. Ihre Testfälle prüfen also, was gefordert ist, nicht, was der Code tut.
+2. **Review in eigener Sitzung.** Wie in Phase 3, diesmal mit dem ausdrücklichen Auftrag, das Zusammenspiel App ↔ Security Rules ↔ Functions zu prüfen.
+3. **Die Tests selbst testen.** Ein Mutationstest baut absichtlich Fehler ein und prüft, ob die Tests sie finden.
+
+Jeden Fehler haben wir erst mit einem roten Test nachgewiesen und dann behoben.
+
+### Was die AI beigetragen hat
+
+- **Den schwersten Fehler der Phase (B-1).** Die App speichert eine Wiederholung auf dieselbe Eintrags-ID, die Security Rules erlaubten aber nur das Anlegen. Gefunden hat das der Review, weil wir im Prompt ausdrücklich nach Wiederholungen gefragt hatten. Die Unit-Tests konnten den Fehler nicht finden, und die Security Rules hatte bis dahin kein einziger Test geprüft.
+- **Sicherheitstestfälle,** die wir selbst kaum geschrieben hätten: Zusatzfelder wie `isAdmin`, gefälschte Zeitstempel, das Zurücksetzen des eigenen KI-Zählers, gleichzeitige Anfragen am Limit.
+- **Eine Lücke in der Umsetzung:** Die Mindestlänge des Passworts prüft nur die App (Testfall TF-02).
+
+### Fehlerhafte AI-Ergebnisse
+
+- **Rechenfehler in einem erwarteten Testergebnis** (TF-48: 712 − 33 = 647 statt 679). Übernommen hätte der Test korrekten Code als falsch gemeldet. Das ist der Grund, warum wir jeden erwarteten Wert selbst nachrechnen.
+- **Erfundene Implementierung** (TF-44: eine Verkleinerungsfunktion, die es nicht gibt) und **Beispieldaten aus unserer Doku als echte Testdaten** (TF-55).
+- **Falsche Faktenbehauptung** über das HTTP-Mapping von Firebase-Fehlercodes (Unklarheit 12).
+- **Ein AI-Unit-Test aus Phase 3, der seinen Grenzwert nicht prüfte** (B-8). Er rechnete mit derselben Konstante wie der Code, hätte also einen falschen Wert nie bemerkt. Gefunden hat das weder ein Review noch die AI selbst, sondern der Mutationstest.
+- **Ein Werkzeug, das falsche Zahlen lieferte:** Das Mutationstest-Werkzeug Stryker meldete mit vitest 5 für die am besten getestete Datei 0 % erkannte Fehler. Ein einziger von Hand eingebauter Fehler zeigte, dass das Werkzeug falsch lag, nicht die Tests. Wir haben es durch ein eigenes, nachvollziehbares Skript ersetzt.
+
+### Reflexion Phase 4
+
+**Unabhängigkeit ist wichtiger als Menge.** Die wertvollsten Ergebnisse kamen aus den Schritten, die vom Code getrennt waren: Black-Box-Testfälle, Review in eigener Sitzung, Mutationstest. Die 29 + 42 Unit-Tests aus Phase 3 hatten 100 % Abdeckung der Kernlogik und haben trotzdem B-1, B-3 und B-8 nicht gefunden.
+
+**Die AI prüft gut, rechnet und behauptet aber nicht zuverlässig.** Bei Sicherheitsfällen und Grenzwerten war die AI stark. Bei konkreten Zahlen (TF-48), bei Fakten über Plattformen (Unklarheit 12) und bei Angaben über ihre eigene Ausgabe („58 Testfälle“, tatsächlich 60) war sie es nicht. Deshalb steht in diesem Projekt kein Wert aus einer AI-Ausgabe ungeprüft in einem Test.
+
+**Ein Review ist kein Qualitätsnachweis.** Alle 14 Review-Funde waren berechtigt. Trotzdem hat der Review drei Probleme übersehen, die andere Prüfungen gefunden haben. Eines davon hat er sogar ausdrücklich als „geprüft, kein Problem“ eingestuft (die Meldung bei 503 von Open Food Facts). Erst die Kombination mehrerer unabhängiger Prüfungen ergibt ein belastbares Bild.
+
+**Der manuelle Test bleibt nötig.** Den Fehler B-2 (503 von Open Food Facts) hat keine AI und kein automatisierter Test gefunden, sondern die Bedienung der echten App mit dem echten Dienst. Auch die Einrichtungsprobleme unter Windows (Java 25, Ladezeit der Functions) sind nur auf einem echten Rechner aufgefallen.
+
+**Grenzen.**
+- Alle AI-Schritte liefen mit derselben Modellfamilie, wenn auch in getrennten Sitzungen.
+- Die echte KI, Android und das Offline-Verhalten sind weiterhin nicht automatisiert getestet (testing.md, Abschnitt 1.3 und 9).
 
