@@ -197,6 +197,8 @@ Aufbau, Vorgehen und Abweichungen von der Architektur: [docs/implementation.md](
 | [docs/adr/](docs/adr/) | Architecture Decision Records (Plattform, KI-Anbindung, Lebensmitteldatenbank) |
 | [docs/implementation.md](docs/implementation.md) | Prototyp: Umfang, Code-Aufbau, Vorgehen in Paketen, iterative Entwicklung von `analyzeMeal`, Abweichungen von der Architektur |
 | [docs/testing.md](docs/testing.md) | Teststrategie, Unit-, Widget- und Integrationstests, Ergebnisse, Testabdeckung und Mutationstest, gefundene Fehler, AI-Code-Review |
+| [docs/evaluation.md](docs/evaluation.md) | Bewertung von Projektergebnis und AI-Einsatz über alle Phasen: MVP-Umfang, AI-Werkzeuge, vier analysierte AI-Interaktionen, Produktivität, Qualität, Risiken, Lessons Learned (Phase 5) |
+| [docs/demo.md](docs/demo.md) | Drehbuch der Live-Demo mit Vorbereitung, Ablauf und Plan B |
 | [docs/diagrams/](docs/diagrams/) | Architektur- und Ablaufdiagramme als Mermaid-Quellen und SVG |
 | [docs/ai-usage.md](docs/ai-usage.md) | Einsatz von KI in Requirements Engineering (Phase 1), Architektur (Phase 2), Implementierung (Phase 3) und Test (Phase 4), Prompts, Ergebnisse, kritische Bewertung |
 | [docs/ai-log/](docs/ai-log/) | Vollständige Prompts und unveränderte AI-Ausgaben mit Bewertung durch das Team |
