@@ -1,7 +1,7 @@
 # KI-Kalorientracker (Arbeitstitel)
 
 Projekt im Rahmen der LV *Principles of AI-based Software Engineering*, FH Technikum Wien.
-Team: 3 Personen · Plattform: Mobile App (Flutter) · Stand: Phase 4 – Testen und Qualitätssicherung
+Team: 3 Personen · Plattform: Mobile App (Flutter) · Stand: Phase 5 – Evaluation und Abschlusspräsentation
 
 ## Projektidee
 
