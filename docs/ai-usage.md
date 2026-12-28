@@ -1,6 +1,6 @@
 # AI-Einsatz und Reflexion
 
-Dieses Dokument fasst den AI-Einsatz aller Phasen zusammen: [Phase 1 – Anforderungen](#einsatz-0-analyse-der-projektidee), [Phase 2 – Architektur](#phase-2-architektur-und-design) [Phase 3 – Implementierung](#phase-3-implementierung) und [Phase 4 – Testen](#phase-4-testen-und-qualitätssicherung).
+Dieses Dokument fasst den AI-Einsatz aller Phasen zusammen: [Phase 1 – Anforderungen](#einsatz-0-analyse-der-projektidee), [Phase 2 – Architektur](#phase-2-architektur-und-design), [Phase 3 – Implementierung](#phase-3-implementierung), [Phase 4 – Testen](#phase-4-testen-und-qualitätssicherung) und [Phase 5 – Evaluation](#phase-5-evaluation). Die phasenübergreifende Bewertung steht in [evaluation.md](evaluation.md).
 
 AI wurde in Phase 1 an vier Stellen eingesetzt. Zwei davon sind die vorgeschriebenen, unterschiedlichen Anwendungen im Requirements Engineering (Generierung und Prüfung). Prompts und unveränderte Ausgaben liegen im Ordner [ai-log](ai-log/), damit nachvollziehbar ist, was von der AI stammt und was vom Team.
 
@@ -258,4 +258,20 @@ Jeden Fehler haben wir erst mit einem roten Test nachgewiesen und dann behoben.
 **Grenzen.**
 - Alle AI-Schritte liefen mit derselben Modellfamilie, wenn auch in getrennten Sitzungen.
 - Die echte KI, Android und das Offline-Verhalten sind weiterhin nicht automatisiert getestet (testing.md, Abschnitt 1.3 und 9).
+
+---
+
+## Phase 5: Evaluation
+
+Die Aufgabenstellung erlaubt AI zur Strukturierung und Analyse, die Bewertung selbst muss vom Team kommen. So haben wir die Arbeit aufgeteilt:
+
+| Was | Wer | Wie geprüft |
+|---|---|---|
+| Messwerte sammeln (Commits, Codeumfang, Testzahlen, Review-Funde aus allen Logs) | AI (Claude Opus 5.5, Agent-Sitzung) | Zahlen stammen aus Git, Testläufen und den Logs, nicht aus der Erinnerung der AI |
+| Gliederung von evaluation.md nach der Aufgabenstellung, Entwürfe der Abschnitte | AI | vom Team gelesen und angepasst |
+| Eigenanteil am Code, eigener Eindruck („überrascht wie schnell und fehlerfrei“, „trotz grüner Tests noch selbst testen“) | **Team** | – |
+| Zeitschätzungen | AI-Vorschlag auf unsere Bitte, vom Team geprüft | ausdrücklich als Schätzung gekennzeichnet |
+| Probe der Live-Demo mit Screenshots | AI (Browser-Automatisierung) | fand 2 Probleme, die kein Test gefunden hatte ([demo.md](demo.md#stolperfallen-und-plan-b)) |
+
+**Ein Punkt, den wir bewusst festhalten:** Unser erster Eindruck, die AI habe „fehlerfrei“ programmiert, wird von den Messwerten widerlegt ([evaluation.md 7.3](evaluation.md#73-subjektiver-eindruck-und-gemessenes-ergebnis)). Hätten wir die Evaluation nur aus dem Gedächtnis geschrieben, wäre sie zu positiv ausgefallen. Das ist zugleich ein Argument dafür, die Protokolle von Anfang an so ausführlich zu führen, wie wir es getan haben.
 

@@ -158,7 +158,7 @@ Wir haben aus jeder Phase mit AI-Arbeit die Interaktion gewählt, die das Ergebn
 
 ### 6.1 Zeitaufwand
 
-Wir haben keine Zeiterfassung geführt. Die folgenden Zahlen sind deshalb **[Schätzungen]** des Teams. Die Spalte „ohne AI“ schätzt, wie lange derselbe Umfang ohne AI gedauert hätte, ausgehend von unserer Erfahrung aus früheren Projekten.
+Wir haben keine Zeiterfassung geführt. Die folgenden Zahlen sind deshalb **[Schätzungen]**. Die Ausgangswerte hat auf unsere Bitte die AI vorgeschlagen, auf Basis des gemessenen Codeumfangs und typischer Werte für Studierende. Wir haben sie mit unserer Erinnerung abgeglichen. Die Spalte „ohne AI“ schätzt, wie lange derselbe Umfang ohne AI gedauert hätte.
 
 | Phase | Aufwand Team mit AI [Schätzung] | ohne AI für denselben Umfang [Schätzung] | Grundlage der Schätzung |
 |---|---|---|---|
@@ -172,7 +172,7 @@ Wir haben keine Zeiterfassung geführt. Die folgenden Zahlen sind deshalb **[Sch
 **Was diese Zahlen nicht aussagen.**
 - **Ohne AI hätten wir nicht denselben Umfang gebaut.** Realistisch hätten wir den Umfang gekürzt, etwa ohne Barcode, ohne Mutationstest, ohne E2E-Tests im Browser und mit weniger Dokumentation. Der Vergleich „gleicher Umfang“ überschätzt deshalb die Ersparnis.
 - Der Wert „ohne AI“ für Phase 3 ist am unsichersten. Er beruht auf einer angenommenen Zeilenrate, nicht auf einer Messung.
-- **[gemessen]** belegbar ist nur die Kalenderzeit: Phase 3 wurde innerhalb von zwei Kalendertagen umgesetzt (17.–18.12., laut Git), Phase 4 an einem Wochenende (Commits vom 21.12.).
+- **[gemessen]** belegbar ist nur die Kalenderzeit: Phase 3 wurde innerhalb von zwei Kalendertagen umgesetzt (17.–18.12., laut Git), Phase 4 in wenigen Tagen (Systemtest am 20.12., Commits in der Nacht auf den 21.12.).
 
 ### 6.2 Versteckte Kosten
 
@@ -216,6 +216,12 @@ Hier unterscheiden sich unser Gefühl und die Messwerte am deutlichsten:
 | „Überrascht, wie schnell und **fehlerfrei** programmiert und auch Versionskontrolle betrieben wird.“ | **Schnell:** stimmt. **Saubere Versionskontrolle:** stimmt, 18 kleine Commits mit nachvollziehbaren Beschreibungen. **Fehlerfrei:** stimmt nicht. Die Fehler waren für uns nur unsichtbar, weil die AI sie in derselben Sitzung selbst gefunden und behoben hat (Review → Fix), bevor wir das Ergebnis gesehen haben. Ein Teil blieb bis Phase 4 unentdeckt (B-1 bis B-8). |
 | „Gestört hat uns: Beim Testen waren alle Tests positiv, aber an der App gab es für den persönlichen Geschmack trotzdem noch Dinge anzupassen. Man muss die App also immer noch selbst testen.“ | Bestätigt: Fehler B-2 (Open Food Facts meldet 503) hat **kein** automatisierter Test und **kein** AI-Review gefunden, sondern der manuelle Systemtest. Der Review hatte genau diese Stelle sogar als „geprüft, kein Problem“ eingestuft. Auch die Darstellung des Prüfdialogs haben wir nach dem Ausprobieren noch angepasst (Commit `4b08dd1`). |
 
+Die Probe der Live-Demo am 28.12. hat das noch einmal bestätigt. Bei 114 grünen Tests fielen zwei Dinge erst beim echten Durchspielen auf:
+- Open Food Facts lieferte bei rund jeder zweiten Suche einen Fehler 503.
+- In einem Release-Build verbindet sich die Anmeldung nach dem Neuladen der Seite nicht mehr mit dem lokalen Emulator. Löschen und erneutes Anmelden scheitern dann. Das liegt am Firebase-Plugin, nicht an unserem Code, und betrifft nur den lokalen Betrieb ([demo.md](demo.md#stolperfallen-und-plan-b)).
+
+Keiner unserer Tests lädt die Seite neu, und keiner spricht mit dem echten Open Food Facts.
+
 Das ist für uns eine der wichtigsten Erkenntnisse: **Der Eindruck von Qualität kam vor allem daher, dass wir die Fehler nicht gesehen haben.** Grüne Tests prüfen, was jemand vorher als Anforderung formuliert hat. Ob die App angenehm zu bedienen ist, prüfen sie nicht.
 
 ## 8. Risiken und Grenzen der AI-Nutzung
@@ -254,7 +260,7 @@ Das ist für uns eine der wichtigsten Erkenntnisse: **Der Eindruck von Qualität
 | L3 | Tests müssen die **Anforderung** prüfen, nicht den Code | B-8, Mutationstest | Erwartete Werte aus der Anforderung in den Test schreiben; Mutationstest früh statt erst in Phase 4 |
 | L4 | Fehler sitzen **zwischen** den Komponenten | B-1 (App ↔ Rules), B-4 (Function ↔ App) | Integrationstests mit Emulatoren und Rules-Tests ab dem ersten Paket |
 | L5 | „Funktioniert lokal“ ist nicht „fertig“ | MVP-Kriterien formal nicht erreicht (Android, echte KI, FR-05) | Abnahmekriterien zu Beginn jeder Phase prüfen; früh ein Testgerät und ein günstiges Cloud-Projekt mit Budgetgrenze einplanen |
-| L6 | Grüne Tests ersetzen **nicht** die eigene Benutzung | B-2, eigene Anpassungen nach Geschmack | Nach jedem Paket die App selbst 10 Minuten bedienen, nicht nur Testergebnisse lesen |
+| L6 | Grüne Tests ersetzen **nicht** die eigene Benutzung | B-2, eigene Anpassungen nach Geschmack, Probe der Live-Demo (Abschnitt 7.3) | Nach jedem Paket die App selbst 10 Minuten bedienen, nicht nur Testergebnisse lesen |
 | L7 | AI-Zahlen und -Fakten sind **unzuverlässig** | TF-48, TF-44, Selbstauskunft „58“ | Keine Zahl aus einer AI-Ausgabe ungeprüft übernehmen |
 | L8 | Wer nicht programmiert, versteht weniger | Verständnisschuld (Abschnitt 8) | Pro Paket mindestens einen zentralen Teil selbst schreiben oder den AI-Code in einem Walkthrough erklären lassen und nachfragen |
 | L9 | Ohne Messung keine belastbare Aussage zur Produktivität | Abschnitt 6: nur Schätzungen | Zeiterfassung pro Phase von Anfang an, getrennt nach Prompten, Prüfen, Korrigieren |
