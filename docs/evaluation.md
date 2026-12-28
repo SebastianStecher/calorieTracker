@@ -80,3 +80,76 @@ Funktional ist der Umfang vollständig. Was fehlt, hängt fast vollständig an *
 | 5 Evaluation | Messwerte gesammelt, Struktur und Entwürfe | eigene Einschätzung, Zeitangaben, Bewertung, Präsentation und Demo | Entwurf AI, Bewertung Team |
 
 **Ehrlich zusammengefasst:** Selbst programmiert haben wir nur kleine Anpassungen. Unsere Arbeit bestand im **Steuern** (Plan, Regeln, Reihenfolge), im **Entscheiden** (Priorität, Architektur, welche Review-Funde wir übernehmen) und im **Prüfen** (Ergebnisse lesen, App selbst bedienen). Das hat Folgen für Wartbarkeit und Verständnis des Codes, die wir in Abschnitt 7 bewerten.
+
+## 4. Analyse von vier wesentlichen AI-Interaktionen
+
+### 4.1 Auswahl
+
+Wir haben aus jeder Phase mit AI-Arbeit die Interaktion gewählt, die das Ergebnis am stärksten beeinflusst hat. Dabei sollten sowohl gelungene als auch problematische Ergebnisse vertreten sein:
+
+| # | Interaktion | Phase | Warum ausgewählt | Ergebnis |
+|---|---|---|---|---|
+| I-1 | User Stories generieren | 1 | erste AI-Interaktion, legt den Umfang des ganzen Projekts fest | **problematisch:** brauchbares Format, falsche Prioritäten |
+| I-2 | Architekturvarianten mit Recherche | 2 | wichtigste technische Entscheidung des Projekts | **erfolgreich:** fand einen Konflikt, den wir übersehen hatten |
+| I-3 | Implementierung in Arbeitspaketen durch einen AI-Agenten | 3 | größter AI-Anteil am Projekt; fast der gesamte Code | **gemischt:** schnell und lauffähig, aber mit versteckten Fehlern |
+| I-4 | Testfälle aus den Anforderungen generieren | 4 | Prüfung des AI-Codes durch AI, also genau die Stelle, an der sich Fehler verdoppeln können | **gemischt:** wertvolle Sicherheitsfälle, aber Rechenfehler und erfundene Details |
+
+### 4.2 I-1: User Stories generieren (Phase 1)
+
+| Aspekt | |
+|---|---|
+| **Context** | Aus der groben Produktidee erste User Stories mit Prioritäten und Akzeptanzkriterien erstellen |
+| **Tool & Model** | Claude (claude.ai), Claude Opus 5.5 |
+| **Prompt** | Rolle Requirements Engineer; Produktidee mit vier Kernfunktionen, Zielgruppe, Rahmen „3 Studierende, ein Semester“; Format „Als … möchte ich …“, IDs, Prioritätsvorschlag, „für Must-Stories 2–4 überprüfbare Akzeptanzkriterien“ (wörtlich in [ai-log/01](ai-log/01-user-stories-generierung.md#prompt)) |
+| **Result** | 19 sauber formatierte Stories, 8 davon als Must |
+| **Evaluation** | **Format und Vollständigkeit gut, Priorisierung unbrauchbar.** Die AI hat jede Funktion, die im Prompt stand, als Must eingestuft, auch den Mahlzeitvorschlag. Trotz der ausdrücklichen Forderung „überprüfbar“ waren Kriterien weich formuliert („nahe am offenen Budget“). Sie hat zwei Funktionen ohne Bezug zum Problem ergänzt (Gewichtsverlauf, Erinnerungen) und Widersprüche eingebaut (öffentliche Lebensmittel zugleich Could und in einem Must-Kriterium). |
+| **Human Intervention** | Weglass-Test für jede Story: 8 → 7 Musts. Danach haben wir Barcode (Zielgruppe) und Konto löschen (DSGVO) mit eigener Begründung auf Must gesetzt. 2 Stories gestrichen, 2 ergänzt, Kriterien umformuliert. In einer zweiten AI-Interaktion (Review) fanden sich 14 weitere Funde, davon 10 übernommen. |
+| **Lessons Learned** | Die AI priorisiert nach **Erwähnung im Prompt**, nicht nach **Bedeutung für das Problem**. Beim nächsten Mal würden wir Kernproblem und Kernanwendungsfall zuerst selbst festlegen und erst dann Stories generieren lassen, mit der Anweisung „höchstens N Musts“. |
+
+### 4.3 I-2: Architekturvarianten mit Recherche (Phase 2)
+
+| Aspekt | |
+|---|---|
+| **Context** | Architektur für App, Backend, Datenbank und KI-Dienst finden, die zu Team, Zeitrahmen und NFRs passt |
+| **Tool & Model** | Claude Agent-Sitzung mit Lesezugriff auf das Repository und Websuche, Claude Opus 5.5 |
+| **Prompt** | vom Team geschriebener Phase-2-Prompt: zuerst alle Phase-1-Dokumente lesen und eine Bestandsaufnahme liefern, **dann stoppen und Rückfragen stellen**; erst danach Varianten vorschlagen; ausdrücklich keine Microservices, kein Kubernetes, keine Erweiterung des MVP ([ai-log/03](ai-log/03-architekturvorschlaege.md)) |
+| **Result** | Bestandsaufnahme mit 2 echten Unklarheiten in unseren Anforderungen und 5 Rückfragen; danach 2 Varianten (Firebase / eigenes REST-Backend) mit Vergleich und Empfehlung |
+| **Evaluation** | **Erfolgreich.** Die AI hat einen Konflikt gefunden, den wir übersehen hatten: Unsere Vorgabe „alles gratis“ ist mit NFR-01 (kein Training mit unseren Daten) beim KI-Dienst nicht vereinbar, weil der Gratis-Tarif der Gemini API Daten zum Training verwenden darf. Das hat sie durch Recherche der aktuellen Nutzungsbedingungen belegt, nicht aus dem Trainingswissen behauptet. Sie hat außerdem selbst eine eigene Idee verworfen (Firebase AI Logic), weil damit das Tageslimit nicht geschützt wäre. |
+| **Human Intervention** | Variante gewählt, Rückfragen beantwortet, Preise mit Quelle und Datum versehen. In einer zweiten Interaktion (Architektur-Review) fanden sich 12 Funde, davon 6 übernommen. Unsere Antwort auf die Empfehlung war allerdings nur „passt mach das“. |
+| **Lessons Learned** | Der Prompt mit **Stopp nach der Bestandsaufnahme** hat sich gelohnt: Die Rückfragen haben unsere eigenen Unschärfen sichtbar gemacht. Kritisch sehen wir, wie stark die AI die Entscheidung gelenkt hat. Sie hat die Fragen gestellt *und* die Antwort empfohlen. Die Empfehlung war begründet, aber wir haben keine Variante selbst durchgerechnet. Nächstes Mal: eigene Bewertungskriterien gewichten, **bevor** die AI eine Empfehlung abgibt. |
+
+### 4.4 I-3: Implementierung durch einen AI-Agenten (Phase 3)
+
+| Aspekt | |
+|---|---|
+| **Context** | Den Prototyp mit allen 9 Must-Stories nach der Architektur implementieren, in kleinen, nachvollziehbaren Schritten |
+| **Tool & Model** | Claude Agent-Sitzung mit Linux-Umgebung (Flutter, Node.js, Firebase-Emulatoren, Browser-Automatisierung) und Push-Rechten auf `main`, Claude Opus 5.5; Reviews als Subagent |
+| **Prompt** | Aufgabenstellung von Phase 3 plus die Anweisung (wörtlich): *„mach das selber und arbeite arbeitspaket für paket selber durch teste nach jedem paket und wenn es erfolgreich ist pushe es auch auf git denn es muss in kleinen schritten erarbeitet werden. arbeite auch mit sub agents wenn du willst und es sinn macht“* ([ai-log/05](ai-log/05-implementierung-codegenerierung.md)) |
+| **Result** | App und 2 Cloud Functions mit allen Must-Stories in 18 Commits; 29 + 42 Unit-Tests; 5 E2E-Skripte mit 87 Prüfungen; dazu eine Testumgebung (nachgebaute Lebensmitteldatenbank, simulierte Kamera) |
+| **Evaluation** | **Lauffähig und schnell, aber nicht fehlerfrei.** [gemessen] Die AI-Reviews fanden im fertigen Code jedes Pakets weitere Probleme, insgesamt 56 Funde, davon 48 berechtigt und übernommen. Der schwerste: Ohne Internet konnten doppelte Einträge entstehen. Eine AI-Korrektur verursachte selbst einen neuen Fehler (endloser Ladekreis nach erneutem Login), den nur der Regressionstest fand ([ai-log/07](ai-log/07-fehleranalysen.md), Fall 1). In Phase 4 fanden unabhängige Prüfungen dann **noch 7 Fehler und 1 Testmangel** im Code aus Phase 3, darunter B-1: Erneutes Speichern wurde von den Security Rules abgelehnt. |
+| **Human Intervention** | Paket 0 gemeinsam eingerichtet, Arbeitsplan und Regeln vorgegeben, Rückfragen entschieden (z. B. direkt auf `main` pushen, Domains für die Tests freigeben). Code haben wir praktisch nicht geändert. |
+| **Lessons Learned** | Die Qualität kam **nicht aus der Codegenerierung, sondern aus den Regeln**: Tests gegen Akzeptanzkriterien, Regression nach jedem Paket, Review in eigener Sitzung. Was diese Regeln nicht abgedeckt haben (Security Rules, Zusammenspiel der Komponenten), blieb bis Phase 4 fehlerhaft. Nächstes Mal: Integrationstests der Rules **ab dem ersten Paket**, und nach jedem Paket bedient ein Mensch die App selbst. |
+
+### 4.5 I-4: Testfälle aus den Anforderungen generieren (Phase 4)
+
+| Aspekt | |
+|---|---|
+| **Context** | Unabhängig vom Code Testfälle finden, damit AI-Tests nicht dieselben falschen Annahmen wie der AI-Code wiederholen |
+| **Tool & Model** | Subagent (eigene Sitzung ohne Verlauf), Claude Opus 5.5 |
+| **Prompt** | Rolle Testdesigner (Black-Box); *„Lies AUSSCHLIESSLICH diese Dateien und keinen Quellcode“* (requirements.md, mvp.md, Teile von architecture.md); positive, negative, Grenzwert- und Sicherheitsfälle; Tabelle mit erwarteter Testebene; danach Unklarheiten in den Anforderungen ([ai-log/08](ai-log/08-testfallgenerierung.md#prompt-wörtlich)) |
+| **Result** | 60 Testfälle und 13 Unklarheiten |
+| **Evaluation** | **Gemischt.** Stark bei Sicherheit und Grenzwerten: Zusatzfelder wie `isAdmin`, gefälschte Zeitstempel, eigenen KI-Zähler zurücksetzen. Viele davon wurden zu den Integrationstests der Security Rules, die es vorher gar nicht gab. Dazu eine echte Lücke: Die Passwortlänge prüft nur die App. **7 Ergebnisse waren aber fehlerhaft oder unbrauchbar**, unter anderem: <br>• **Rechenfehler:** TF-48 erwartet 712 − 33 = 647, richtig ist 679. <br>• **erfundene Implementierung:** eine Verkleinerungsfunktion, die es nicht gibt (TF-44). <br>• **Beispieldaten aus unserer Doku als echtes Produkt:** TF-55. <br>• **falsche Faktenbehauptung** über Firebase-Fehlercodes. <br>• Die Angabe zur eigenen Ausgabe stimmte nicht: „58 Testfälle“, tatsächlich 60. |
+| **Human Intervention** | Jeden erwarteten Wert selbst nachgerechnet, unbrauchbare Fälle verworfen, Fälle an die echte Implementierung angepasst; manueller Systemtest zusätzlich |
+| **Lessons Learned** | AI eignet sich gut, um **Testideen** zu finden, aber nicht, um **erwartete Werte** zu liefern. Ein ungeprüft übernommener Wert hätte korrekten Code als fehlerhaft gemeldet, und im schlimmsten Fall hätten wir den Code an den falschen Test angepasst. |
+
+## 5. Vergleich: erfolgreiche und problematische AI-Ergebnisse
+
+| | Erfolgreich | Problematisch |
+|---|---|---|
+| **Beispiele** | Konflikt gratis ↔ Datenschutz (I-2); Reviews in allen Phasen (Phase 3: 48 von 56 Funden berechtigt, Phase 4: alle 14); Sicherheitstestfälle (I-4); Fehler B-1, den nur der Review fand | Priorisierung (I-1); plausibler, aber falscher Code (I-3: doppelte Einträge, B-1 bis B-8); Rechenfehler und erfundene Details (I-4); Test, der seine Grenze aus derselben Konstante wie der Code berechnete (B-8) |
+| **Art der Aufgabe** | **Prüfen**, **Suchen**, **Recherchieren mit Quelle**: Die AI muss etwas Vorhandenes kritisch lesen oder belegen | **Entscheiden**, **Gewichten**, **exakte Werte liefern**, **über das Zusammenspiel mehrerer Teile urteilen**, die sie gerade nicht sieht |
+| **Kontext** | klar begrenzt, mit unseren Dokumenten als Maßstab | breit oder ohne Maßstab („priorisiere“) bzw. ohne den Teil des Systems, an dem der Fehler entsteht |
+| **Wie wir es erkannt haben** | Ergebnis ließ sich an Quelle, Test oder Code überprüfen | erst durch eine **zweite, unabhängige Prüfung**: Review, Mutationstest, Regressionstest oder manueller Test |
+| **Auffällig** | Die AI hat ihre eigenen Vorschläge mehrfach selbst verworfen (Firebase AI Logic, Mixin beim Refactoring) | Problematische Ergebnisse sahen genauso überzeugend aus wie gute. Am Text allein war der Unterschied **nicht** erkennbar. |
+
+**Unsere Schlussfolgerung daraus:** Der Unterschied liegt weniger zwischen „guter“ und „schlechter“ AI als zwischen Aufgaben. Wo das Ergebnis gegen etwas Vorhandenes geprüft werden kann, war die AI stark. Wo sie selbst den Maßstab setzen musste, waren wir als Team unverzichtbar.
