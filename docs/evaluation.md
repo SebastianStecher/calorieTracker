@@ -153,3 +153,118 @@ Wir haben aus jeder Phase mit AI-Arbeit die Interaktion gewählt, die das Ergebn
 | **Auffällig** | Die AI hat ihre eigenen Vorschläge mehrfach selbst verworfen (Firebase AI Logic, Mixin beim Refactoring) | Problematische Ergebnisse sahen genauso überzeugend aus wie gute. Am Text allein war der Unterschied **nicht** erkennbar. |
 
 **Unsere Schlussfolgerung daraus:** Der Unterschied liegt weniger zwischen „guter“ und „schlechter“ AI als zwischen Aufgaben. Wo das Ergebnis gegen etwas Vorhandenes geprüft werden kann, war die AI stark. Wo sie selbst den Maßstab setzen musste, waren wir als Team unverzichtbar.
+
+## 6. Produktivität: Hat AI Zeit gespart?
+
+### 6.1 Zeitaufwand
+
+Wir haben keine Zeiterfassung geführt. Die folgenden Zahlen sind deshalb **[Schätzungen]** des Teams. Die Spalte „ohne AI“ schätzt, wie lange derselbe Umfang ohne AI gedauert hätte, ausgehend von unserer Erfahrung aus früheren Projekten.
+
+| Phase | Aufwand Team mit AI [Schätzung] | ohne AI für denselben Umfang [Schätzung] | Grundlage der Schätzung |
+|---|---|---|---|
+| 1 Anforderungen | ca. 15 h | ca. 25 h | Stories hätten wir selbst schreiben können; Prüfen und Kürzen der AI-Vorschläge hat einen Teil der Ersparnis wieder aufgebraucht |
+| 2 Architektur | ca. 15 h | ca. 30 h | Recherche von Preisen und Nutzungsbedingungen, ADRs und Diagramme hätten deutlich länger gedauert |
+| 3 Implementierung | ca. 12 h | ca. 130–200 h | rund 3.500 Zeilen Produktivcode und 1.700 Zeilen Testcode **[gemessen]**, bei angenommen 25–40 Zeilen pro Stunde inkl. Einarbeitung und Fehlersuche |
+| 4 Testen | ca. 10 h | ca. 40–60 h | Integrationstests mit Emulatoren und Mutationstest kannten wir vorher nicht |
+| 5 Evaluation | ca. 12 h | ca. 20 h | Messwerte sammeln und Struktur; die Bewertung selbst kann AI nicht abnehmen |
+| **Summe** | **ca. 65 h** | **ca. 245–335 h** | |
+
+**Was diese Zahlen nicht aussagen.**
+- **Ohne AI hätten wir nicht denselben Umfang gebaut.** Realistisch hätten wir den Umfang gekürzt, etwa ohne Barcode, ohne Mutationstest, ohne E2E-Tests im Browser und mit weniger Dokumentation. Der Vergleich „gleicher Umfang“ überschätzt deshalb die Ersparnis.
+- Der Wert „ohne AI“ für Phase 3 ist am unsichersten. Er beruht auf einer angenommenen Zeilenrate, nicht auf einer Messung.
+- **[gemessen]** belegbar ist nur die Kalenderzeit: Phase 3 wurde innerhalb von zwei Kalendertagen umgesetzt (17.–18.12., laut Git), Phase 4 an einem Wochenende (Commits vom 21.12.).
+
+### 6.2 Versteckte Kosten
+
+Schnellere Codegenerierung hat einen Teil der Ersparnis wieder aufgezehrt. Diese Aufwände stecken in unseren Schätzungen oben:
+
+| Aufwand | Umfang |
+|---|---|
+| **Prüfen und Entscheiden** | **[gemessen]** rund 170 einzelne AI-Vorschläge mussten wir bewerten: 14 + 12 Review-Funde (Phase 1, 2), 56 (Phase 3), 14 (Phase 4), 60 Testfälle und 13 Unklarheiten (Phase 4). Jeder Fund ist in den Logs mit Entscheidung dokumentiert. |
+| **Lesen** | Die AI erzeugt viel Text: rund 3.500 Zeilen Dokumentation **[gemessen]**. Diese mussten wir lesen, um sie in der Präsentation verteidigen zu können. |
+| **Einrichtung** | Probleme an der Schnittstelle zum eigenen Rechner: Projekt als ZIP statt per Git geladen, PowerShell-Syntax (`&&`), Java 25 für die Emulatoren, Ladezeit der Functions unter Windows. Freischalten der Domains, damit die AI testen kann. |
+| **Prompting** | Der Phase-2-Prompt war mehrere Seiten lang. Den Ablauf für Phase 3 (Pakete, Tests, Commits) zu klären, hat ebenfalls Zeit gekostet. |
+| **Korrekturschleifen** | Review → Korrektur → Regression → erneutes Review, nach jedem Paket. Diese Arbeit hat großteils die AI gemacht, die Entscheidungen aber wir. |
+
+**[Einschätzung]** Unterm Strich hat AI in diesem Projekt **sehr viel Zeit gespart, am meisten bei Implementierung und Tests, am wenigsten bei den Anforderungen**. Dort war Nachdenken der eigentliche Aufwand, nicht Schreiben.
+
+## 7. Qualität
+
+### 7.1 Code und Tests
+
+| Kriterium | Beobachtung | Art |
+|---|---|---|
+| Korrektheit | Lauffähig, alle Must-Stories erfüllt. Trotzdem fanden unabhängige Prüfungen 48 (Phase 3) + 7 (Phase 4) berechtigte Fehler und Mängel im AI-Code, ohne die kleineren Funde aus den E2E-Tests | [gemessen] |
+| Statische Analyse | 0 Fehler, 0 Warnungen (`flutter analyze`, `tsc`) | [gemessen] |
+| Testabdeckung | Functions 62 % (Unit), App 48 % der geladenen Dateien, geschätzt 25–30 % der ganzen App | [gemessen] / [Schätzung] |
+| Aussagekraft der Tests | Mutationstest 15/15. Vorher hatte ein AI-Test seine Grenze aus derselben Konstante wie der Code berechnet (B-8) und hätte einen falschen Grenzwert nicht bemerkt | [gemessen] |
+| Wartbarkeit | klare Schichten, Kernlogik ohne Firebase-Abhängigkeit testbar, ein Refactoring mit AI nach Phase 3. Viele Kommentare verweisen auf Anforderungen („US-04 AK4“) | [Einschätzung] |
+| Verständlichkeit für uns | Wir haben den Code nicht selbst geschrieben. Wir können den Aufbau erklären, aber nicht jede Zeile | [Einschätzung] |
+
+**Abdeckung ist nicht Qualität [gemessen].** `analyzeMealCore.ts` hatte schon in Phase 3 100 % Zeilenabdeckung und enthielt trotzdem den Grenzwertfehler B-3. Die AI-Unit-Tests haben vor allem bestätigt, was die AI programmiert hatte.
+
+### 7.2 Architektur
+
+**[Einschätzung]** Die AI hat sich weitgehend an die Architektur gehalten und **Abweichungen nicht still gemacht**: 12 Abweichungen sind mit Grund dokumentiert ([implementation.md 4](implementation.md#4-abweichungen-von-der-architektur)), etwa Demo-Modus, Gesamtlimit und strengere Rules. Die Architektur selbst hat aber eine Lücke nicht verhindert: App und Security Rules wurden getrennt entworfen und getestet. Der schwerste Fehler (B-1) lag genau dazwischen.
+
+### 7.3 Subjektiver Eindruck und gemessenes Ergebnis
+
+Hier unterscheiden sich unser Gefühl und die Messwerte am deutlichsten:
+
+| Unser Eindruck [Einschätzung] | Was die Messwerte zeigen [gemessen] |
+|---|---|
+| „Überrascht, wie schnell und **fehlerfrei** programmiert und auch Versionskontrolle betrieben wird.“ | **Schnell:** stimmt. **Saubere Versionskontrolle:** stimmt, 18 kleine Commits mit nachvollziehbaren Beschreibungen. **Fehlerfrei:** stimmt nicht. Die Fehler waren für uns nur unsichtbar, weil die AI sie in derselben Sitzung selbst gefunden und behoben hat (Review → Fix), bevor wir das Ergebnis gesehen haben. Ein Teil blieb bis Phase 4 unentdeckt (B-1 bis B-8). |
+| „Gestört hat uns: Beim Testen waren alle Tests positiv, aber an der App gab es für den persönlichen Geschmack trotzdem noch Dinge anzupassen. Man muss die App also immer noch selbst testen.“ | Bestätigt: Fehler B-2 (Open Food Facts meldet 503) hat **kein** automatisierter Test und **kein** AI-Review gefunden, sondern der manuelle Systemtest. Der Review hatte genau diese Stelle sogar als „geprüft, kein Problem“ eingestuft. Auch die Darstellung des Prüfdialogs haben wir nach dem Ausprobieren noch angepasst (Commit `4b08dd1`). |
+
+Das ist für uns eine der wichtigsten Erkenntnisse: **Der Eindruck von Qualität kam vor allem daher, dass wir die Fehler nicht gesehen haben.** Grüne Tests prüfen, was jemand vorher als Anforderung formuliert hat. Ob die App angenehm zu bedienen ist, prüfen sie nicht.
+
+## 8. Risiken und Grenzen der AI-Nutzung
+
+| Risiko / Grenze | Beobachtet in diesem Projekt | Folge |
+|---|---|---|
+| **Plausibel, aber falsch** | doppelte Einträge offline, B-1, Rechenfehler TF-48 | Fehler sind am Text nicht erkennbar, nur durch unabhängige Prüfung |
+| **Halluzinationen** | erfundene Funktion (TF-44), falsche Aussage zu Firebase-Fehlercodes, Doku-Beispiel als echtes Produkt (TF-55), falsche Selbstauskunft („58 Testfälle“) | jeden Fakt, Wert und jede Zahl aus einer AI-Ausgabe prüfen |
+| **Tests mit denselben Annahmen wie der Code** | B-8: Test und Code teilten die Konstante | Tests müssen Werte aus der **Anforderung** prüfen; Mutationstest als Kontrolle |
+| **Gleiche blinde Flecken** | alle Prüfungen mit derselben Modellfamilie | Ein anderes Modell oder ein Mensch hätte womöglich andere Fehler gefunden |
+| **Lenkung von Entscheidungen** | Phase 2: AI stellt Fragen und empfiehlt die Antwort; wir übernehmen mit „passt“ | Gefahr, dass die AI unbemerkt entscheidet; Gegenmittel ADRs mit Alternativen |
+| **Verständnisschuld** | Code nahezu 100 % AI | Wartung, Fehlersuche ohne AI und Verteidigung der Lösung werden schwerer. Für ein Studienprojekt ist das ein echtes Risiko für das Lernziel. |
+| **Autonomie mit Schreibrechten** | der Agent hat direkt auf `main` gepusht | Bei uns durch Tests vor jedem Push abgesichert; in einem echten Projekt wären Pull Requests mit menschlicher Freigabe angebracht |
+| **Aktualität** | Preise und Nutzungsbedingungen ändern sich laufend; Werkzeug-Versionen (Java 25, Flutter 3.47) | ohne Websuche veraltete Antworten; Einrichtungsprobleme fallen erst auf dem echten Rechner auf |
+| **Daten an Dritte** | Projektcode und -dokumente liefen über einen externen AI-Dienst | für ein Studienprojekt unkritisch; bei Firmencode oder echten Nutzerdaten nicht ohne Prüfung |
+| **Was AI nicht kann** | Zielgruppe, Kernanwendungsfall, Must/Should, „gefällt uns die App?“ | blieb vollständig beim Team |
+
+## 9. Mensch und AI: Wer kann was?
+
+| Gut durch AI unterstützt | Menschliche Entscheidung bleibt entscheidend |
+|---|---|
+| Entwürfe erzeugen (Stories, Texte, Diagramme, Code) | **Was** gebaut wird: Zielgruppe, Problem, Prioritäten |
+| Vorhandenes kritisch prüfen (Reviews, Widersprüche in Dokumenten) | **Welche** Review-Funde relevant sind; etwa ein Drittel der Vorschläge in Phase 1 hätte die Dokumente nur größer gemacht |
+| Recherche **mit Quelle** (Preise, Nutzungsbedingungen) | Abwägung zwischen Kosten, Datenschutz und Aufwand |
+| Testideen, besonders Sicherheit und Grenzwerte | **Erwartete Werte** prüfen und nachrechnen |
+| Wiederholbare Abläufe: bauen, testen, committen | **Regeln** für diesen Ablauf festlegen |
+| Fehlerursachen eingrenzen (z. B. Release-Build-Problem) | entscheiden, wann eine Umgehung reicht und die Ursache nicht mehr gesucht wird |
+| | Die App **selbst benutzen** und beurteilen, ob sie gut ist |
+
+## 10. Lessons Learned und Verbesserungen
+
+| # | Erkenntnis | Belegt durch | Was wir beim nächsten Projekt anders machen |
+|---|---|---|---|
+| L1 | Die AI ist als **Prüferin** wertvoller als als Erzeugerin | Phase 1–4: Reviews fanden in jeder Phase Fehler, die sonst niemand gesehen hätte | Für jeden AI-Entwurf einen Review in **eigener Sitzung** einplanen, idealerweise mit einem **anderen Modell** |
+| L2 | Qualität kommt aus dem **Ablauf**, nicht aus dem Prompt | I-3: kleine Pakete, Tests, Regression, Reviews | Ablaufregeln vor dem ersten Code festlegen und der AI mitgeben |
+| L3 | Tests müssen die **Anforderung** prüfen, nicht den Code | B-8, Mutationstest | Erwartete Werte aus der Anforderung in den Test schreiben; Mutationstest früh statt erst in Phase 4 |
+| L4 | Fehler sitzen **zwischen** den Komponenten | B-1 (App ↔ Rules), B-4 (Function ↔ App) | Integrationstests mit Emulatoren und Rules-Tests ab dem ersten Paket |
+| L5 | „Funktioniert lokal“ ist nicht „fertig“ | MVP-Kriterien formal nicht erreicht (Android, echte KI, FR-05) | Abnahmekriterien zu Beginn jeder Phase prüfen; früh ein Testgerät und ein günstiges Cloud-Projekt mit Budgetgrenze einplanen |
+| L6 | Grüne Tests ersetzen **nicht** die eigene Benutzung | B-2, eigene Anpassungen nach Geschmack | Nach jedem Paket die App selbst 10 Minuten bedienen, nicht nur Testergebnisse lesen |
+| L7 | AI-Zahlen und -Fakten sind **unzuverlässig** | TF-48, TF-44, Selbstauskunft „58“ | Keine Zahl aus einer AI-Ausgabe ungeprüft übernehmen |
+| L8 | Wer nicht programmiert, versteht weniger | Verständnisschuld (Abschnitt 8) | Pro Paket mindestens einen zentralen Teil selbst schreiben oder den AI-Code in einem Walkthrough erklären lassen und nachfragen |
+| L9 | Ohne Messung keine belastbare Aussage zur Produktivität | Abschnitt 6: nur Schätzungen | Zeiterfassung pro Phase von Anfang an, getrennt nach Prompten, Prüfen, Korrigieren |
+| L10 | Die AI lenkt, wenn man sie lässt | I-2: „passt mach das“ | Eigene Kriterien gewichten, **bevor** die AI empfiehlt; Entscheidungen begründet dokumentieren (ADR) |
+
+### Wann AI sinnvoll ist und wann nicht
+
+**[Einschätzung, auf Basis dieses einen Projekts]**
+
+- **Sinnvoll:** wenn das Ergebnis gegen etwas Vorhandenes geprüft werden kann, also Anforderungen, Tests, Quellen oder Code. Und wenn ein Ablauf sicherstellt, dass es auch wirklich geprüft wird. Dann ist AI deutlich schneller als wir, und Fehler werden gefunden.
+- **Nicht sinnvoll:** wo AI selbst den Maßstab setzen müsste (Priorität, Produktentscheidung, „gut genug“), wo exakte Werte ohne Gegenprüfung übernommen würden, oder wo niemand mehr versteht, was gebaut wurde.
+
+Wir verallgemeinern das bewusst nicht: Es ist ein Projekt mit einem Modell, einem Team und einem überschaubaren, gut dokumentierten Umfang. Bei einem großen, gewachsenen Code ohne klare Anforderungen könnten die Ergebnisse ganz anders aussehen.
